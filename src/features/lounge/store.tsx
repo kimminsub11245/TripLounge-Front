@@ -1,0 +1,44 @@
+import { createContext, useContext, useReducer, type ReactNode } from 'react';
+import type { ImageSource } from 'expo-image';
+
+export const photos: ImageSource[] = [require('@/assets/images/home/jinju-1.png'),require('@/assets/images/home/jinju-2.png'),require('@/assets/images/home/jinju-3.png'),require('@/assets/images/home/busan-1.png'),require('@/assets/images/home/busan-2.png'),require('@/assets/images/home/busan-3.png')];
+export type Day = { title: string; body: string; photos: number[]; photoDetails?: Record<number, { place: string; time: string }>; bold: boolean; color: boolean; highlight: boolean; size: number };
+export type Post = { id: string; owner: string; author: string; title: string; city: string; start: number; end: number; days: Day[]; mates: string[]; visibility: string; likes: number; liked: boolean; comments: { name: string; text: string }[] };
+export type Request = { name: string; code: string; status: 'pending'|'accepted'|'declined'|'cancelled' };
+export type Notice = { id: string; type: 'comment'|'request'|'accepted'; name: string; text: string; postId?: string; read: boolean };
+const day = (title: string, body: string, photo: number): Day => ({title,body,photos:[photo],bold:false,color:false,highlight:false,size:15});
+const jinju = [day('진주에 와서 좋았던 첫 날','진주성 성곽을 따라 걸으며 남강 풍경을 바라보니 마음이 편안해졌다.\n\n맛있는 진주냉면도 먹고 강변에서 사진도 남겼다. 저녁에는 반짝이는 야경까지 즐길 수 있어 하루가 알찬 진주 여행이었다.',0),day('남강을 따라 천천히','자전거를 타고 남강을 달린 뒤 카페에서 쉬었다. 시원한 커피와 강 풍경 덕분에 여유로운 하루였다.',1),day('다음 여행을 약속하며','아쉬운 마음으로 진주와 인사했다. 다음 여행도 함께하기로!',2)];
+export const makeDraft = (): Post => ({id:'',owner:'me',author:'민섭',title:'',city:'진주',start:6,end:8,days:[0,1,2].map(()=>day('','',0)).map(d=>({...d,photos:[]})),mates:[],visibility:'전체공개',likes:0,liked:false,comments:[]});
+export const initialState = {
+  name:'민섭',bio:'나만의 속도로 여행하는 사람',
+  posts:[{id:'jinju',owner:'me',author:'민섭',title:'진주에 와서 좋았던 첫 날',city:'진주',start:6,end:8,days:jinju,mates:['세민','윤석','찬민'],visibility:'전체공개',likes:111,liked:false,comments:[{name:'세민',text:'사진만 봐도 다시 가고 싶다!'}]}, {id:'busan',owner:'me',author:'민섭',title:'부산 여행갔어요',city:'부산',start:12,end:14,days:[day('부산 여행갔어요','색색의 집들이 모인 골목을 걷고, 바다 앞에서 오랜 이야기를 나눴다.',3),day('노을을 기다리는 시간','오늘은 조금 느리게 걸었다. 바다를 바라보는 것만으로 충분했던 하루.',4),day('또 만나, 부산','좋은 기억을 가득 담아 돌아간다.',5)],mates:['윤석'],visibility:'친구공개',likes:82,liked:false,comments:[]}, {id:'friend',owner:'semin',author:'세민',title:'부산 골목에서 만난 작은 풍경',city:'부산',start:20,end:21,days:[day('부산 골목에서 만난 작은 풍경','모퉁이마다 다른 색과 다른 풍경을 만났다. 함께 걷는 여행이 참 좋다.',4),day('바다 옆 산책','다음에 다시 오기로 약속했다.',5)],mates:['민섭'],visibility:'전체공개',likes:64,liked:false,comments:[]}] as Post[],
+  friends:['세민','윤석','찬민','은채'],received:[{name:'은서',code:'EUNS26',status:'pending'}] as Request[],sent:[] as Request[],
+  notices:[{id:'notice-comment',type:'comment',name:'세민',text:'사진만 봐도 다시 가고 싶다!',postId:'jinju',read:false},{id:'notice-request',type:'request',name:'은서',text:'메이트 요청을 보냈어요.',read:false}] as Notice[],
+  draft:makeDraft(),deleted:null as Post|null,recent:['진주 경상대 후문','진주 시외버스 터미널'],notificationSettings:[true,true,true,false],
+};
+export type LoungeState = typeof initialState;
+export type Action =
+ | { type:'profile';name:string;bio:string } | {type:'like';id:string} | {type:'delete';id:string} | {type:'restore'}
+ | {type:'comment';id:string;name:string;text:string;noticeId:string} | {type:'read';id?:string}
+ | {type:'send'} | {type:'request';code:string;direction:'received'|'sent';status:Request['status']}
+ | {type:'remove-friend';name:string} | {type:'draft';draft:Post} | {type:'publish';id:string} | {type:'recent';values:string[]} | {type:'toggle-notification';index:number};
+export function loungeReducer(s:LoungeState,a:Action):LoungeState {
+ switch(a.type){
+ case 'profile':return {...s,name:a.name,bio:a.bio};
+ case 'like':return {...s,posts:s.posts.map(p=>p.id===a.id?{...p,liked:!p.liked,likes:p.likes+(p.liked?-1:1)}:p)};
+ case 'delete':{const p=s.posts.find(p=>p.id===a.id&&p.owner==='me');return p?{...s,deleted:p,posts:s.posts.filter(x=>x.id!==p.id)}:s;}
+ case 'restore':return s.deleted?{...s,posts:[s.deleted,...s.posts],deleted:null}:s;
+ case 'comment':{const post=s.posts.find(p=>p.id===a.id);if(!post||!a.text.trim())return s;const incoming=post.owner==='me'&&a.name!==s.name;return {...s,posts:s.posts.map(p=>p.id===a.id?{...p,comments:[...p.comments,{name:a.name,text:a.text.trim()}]}:p),notices:incoming&&s.notificationSettings[0]?[{id:a.noticeId,type:'comment',name:a.name,text:a.text.trim(),postId:a.id,read:false},...s.notices]:s.notices};}
+ case 'read':return {...s,notices:s.notices.map(n=>!a.id||n.id===a.id?{...n,read:true}:n)};
+ case 'send':return s.friends.includes('세준')||s.sent.some(r=>r.code==='TRIP26'&&r.status==='pending')?s:{...s,sent:[{name:'세준',code:'TRIP26',status:'pending'},...s.sent.filter(r=>r.code!=='TRIP26')]};
+ case 'request':{const request=s[a.direction].find(r=>r.code===a.code&&r.status==='pending');if(!request)return s;const accepted=a.status==='accepted';return {...s,[a.direction]:s[a.direction].map(r=>r.code===a.code?{...r,status:a.status}:r),friends:accepted&&!s.friends.includes(request.name)?[...s.friends,request.name]:s.friends,notices:accepted&&a.direction==='sent'?[{id:'accepted-'+a.code,type:'accepted',name:request.name,text:'이제 메이트가 되었어요.',read:false},...s.notices]:s.notices.map(n=>n.type==='request'&&n.name===request.name?{...n,read:true}:n)};}
+ case 'remove-friend':return {...s,friends:s.friends.filter(n=>n!==a.name)};
+ case 'draft':return {...s,draft:a.draft};
+ case 'publish':{const p={...s.draft,id:s.draft.id||a.id,author:s.name,title:s.draft.days[0].title};if(!p.title.trim())return s;return {...s,posts:[p,...s.posts.filter(x=>x.id!==p.id)],draft:makeDraft()};}
+ case 'recent':return {...s,recent:a.values};
+ case 'toggle-notification':return {...s,notificationSettings:s.notificationSettings.map((v,i)=>i===a.index?!v:v)};
+ }
+}
+const Context=createContext<{state:LoungeState;dispatch:React.Dispatch<Action>}|null>(null);
+export function LoungeProvider({children}:{children:ReactNode}){const [state,dispatch]=useReducer(loungeReducer,initialState);return <Context.Provider value={{state,dispatch}}>{children}</Context.Provider>}
+export function useLounge(){const value=useContext(Context);if(!value)throw new Error('LoungeProvider is missing');return value;}
