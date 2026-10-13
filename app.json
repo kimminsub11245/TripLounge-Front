@@ -24,6 +24,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      ["expo-image-picker", {"photosPermission": "여행일기에 첨부할 사진을 선택합니다.", "cameraPermission": false, "microphonePermission": false}],
       "expo-router",
       [
         "expo-splash-screen",

@@ -1,8 +1,11 @@
-import { createContext, useContext, useReducer, type ReactNode } from 'react';
+import { createContext, useContext, useReducer, useEffect, useState, useCallback, type ReactNode } from 'react';
 import type { ImageSource } from 'expo-image';
+import { listMockPosts, photoUri } from './mock-api';
+export function photoSource(ref: number | string): ImageSource { return typeof ref === 'number' ? photos[ref] : { uri: photoUri(ref) }; }
 
 export const photos: ImageSource[] = [require('@/assets/images/home/jinju-1.png'),require('@/assets/images/home/jinju-2.png'),require('@/assets/images/home/jinju-3.png'),require('@/assets/images/home/busan-1.png'),require('@/assets/images/home/busan-2.png'),require('@/assets/images/home/busan-3.png')];
-export type Day = { title: string; body: string; photos: number[]; photoDetails?: Record<number, { place: string; time: string }>; bold: boolean; color: boolean; highlight: boolean; size: number };
+export type PhotoDetails = { place: string; time: string; address?: string; latitude?: number; longitude?: number; id?: string };
+export type Day = { title: string; body: string; photos: (number | string)[]; photoDetails?: Record<string, PhotoDetails>; bold: boolean; color: boolean; highlight: boolean; size: number };
 export type Post = { id: string; owner: string; author: string; title: string; city: string; start: number; end: number; days: Day[]; mates: string[]; visibility: string; likes: number; liked: boolean; comments: { name: string; text: string }[] };
 export type Request = { name: string; code: string; status: 'pending'|'accepted'|'declined'|'cancelled' };
 export type Notice = { id: string; type: 'comment'|'request'|'accepted'; name: string; text: string; postId?: string; read: boolean };
@@ -18,12 +21,15 @@ export const initialState = {
 };
 export type LoungeState = typeof initialState;
 export type Action =
+ | {type:'server-posts';posts:Post[]} | {type:'saved';post:Post}
  | { type:'profile';name:string;bio:string } | {type:'like';id:string} | {type:'delete';id:string} | {type:'restore'}
  | {type:'comment';id:string;name:string;text:string;noticeId:string} | {type:'read';id?:string}
  | {type:'send'} | {type:'request';code:string;direction:'received'|'sent';status:Request['status']}
  | {type:'remove-friend';name:string} | {type:'draft';draft:Post} | {type:'publish';id:string} | {type:'recent';values:string[]} | {type:'toggle-notification';index:number};
 export function loungeReducer(s:LoungeState,a:Action):LoungeState {
  switch(a.type){
+ case 'server-posts':return {...s,posts:[...a.posts,...s.posts.filter(p=>!p.id.startsWith('mock-'))]};
+ case 'saved':return {...s,posts:[a.post,...s.posts.filter(p=>p.id!==a.post.id)],draft:makeDraft()};
  case 'profile':return {...s,name:a.name,bio:a.bio};
  case 'like':return {...s,posts:s.posts.map(p=>p.id===a.id?{...p,liked:!p.liked,likes:p.likes+(p.liked?-1:1)}:p)};
  case 'delete':{const p=s.posts.find(p=>p.id===a.id&&p.owner==='me');return p?{...s,deleted:p,posts:s.posts.filter(x=>x.id!==p.id)}:s;}
@@ -39,6 +45,16 @@ export function loungeReducer(s:LoungeState,a:Action):LoungeState {
  case 'toggle-notification':return {...s,notificationSettings:s.notificationSettings.map((v,i)=>i===a.index?!v:v)};
  }
 }
-const Context=createContext<{state:LoungeState;dispatch:React.Dispatch<Action>}|null>(null);
-export function LoungeProvider({children}:{children:ReactNode}){const [state,dispatch]=useReducer(loungeReducer,initialState);return <Context.Provider value={{state,dispatch}}>{children}</Context.Provider>}
+const Context=createContext<{state:LoungeState;dispatch:React.Dispatch<Action>;serverError:string;refreshPosts:()=>Promise<void>}|null>(null);
+export function LoungeProvider({children}:{children:ReactNode}){
+ const [state,dispatch]=useReducer(loungeReducer,initialState);
+ const [serverError,setServerError]=useState('');
+ const refreshPosts=useCallback(async()=>{try{const posts=await listMockPosts();dispatch({type:'server-posts',posts});setServerError('')}catch(e){setServerError(e instanceof Error?e.message:'서버 연결 실패')}},[]);
+ useEffect(()=>{
+  let active=true;
+  listMockPosts().then(posts=>{if(active){dispatch({type:'server-posts',posts});setServerError('')}},error=>{if(active)setServerError(error instanceof Error?error.message:'서버 연결 실패')});
+  return ()=>{active=false};
+ },[]);
+ return <Context.Provider value={{state,dispatch,serverError,refreshPosts}}>{children}</Context.Provider>;
+}
 export function useLounge(){const value=useContext(Context);if(!value)throw new Error('LoungeProvider is missing');return value;}
