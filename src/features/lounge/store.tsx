@@ -1,12 +1,14 @@
 import { createContext, useContext, useReducer, useEffect, useState, useCallback, type ReactNode } from 'react';
 import type { ImageSource } from 'expo-image';
-import { listMockPosts, photoUri } from './mock-api';
+import { photoUri } from './mock-api';
+import { getPost } from './post-api';
+import { useSession, restoreSession, apiRequest } from '@/features/auth/session';
 export function photoSource(ref: number | string): ImageSource { return typeof ref === 'number' ? photos[ref] : { uri: photoUri(ref) }; }
 
 export const photos: ImageSource[] = [require('@/assets/images/home/jinju-1.png'),require('@/assets/images/home/jinju-2.png'),require('@/assets/images/home/jinju-3.png'),require('@/assets/images/home/busan-1.png'),require('@/assets/images/home/busan-2.png'),require('@/assets/images/home/busan-3.png')];
-export type PhotoDetails = { place: string; time: string; address?: string; latitude?: number; longitude?: number; id?: string };
-export type Day = { title: string; body: string; photos: (number | string)[]; photoDetails?: Record<string, PhotoDetails>; bold: boolean; color: boolean; highlight: boolean; size: number };
-export type Post = { id: string; owner: string; author: string; title: string; city: string; start: number; end: number; days: Day[]; mates: string[]; visibility: string; likes: number; liked: boolean; comments: { name: string; text: string }[] };
+export type PhotoDetails = { place: string; time: string; takenAt?: string; address?: string; latitude?: number; longitude?: number; id?: string; locationSource?: 'exif' | 'manual'; locationStatus?: string };
+export type Day = { title: string; body: string; date?: string; photos: (number | string)[]; photoDetails?: Record<string, PhotoDetails>; bold: boolean; color: boolean; highlight: boolean; size: number };
+export type Post = { id: string; startDate?: string; endDate?: string; memberIds?: string[]; owner: string; author: string; title: string; city: string; start: number; end: number; days: Day[]; mates: string[]; visibility: string; likes: number; liked: boolean; comments: { name: string; text: string }[] };
 export type Request = { name: string; code: string; status: 'pending'|'accepted'|'declined'|'cancelled' };
 export type Notice = { id: string; type: 'comment'|'request'|'accepted'; name: string; text: string; postId?: string; read: boolean };
 const day = (title: string, body: string, photo: number): Day => ({title,body,photos:[photo],bold:false,color:false,highlight:false,size:15});
@@ -21,6 +23,8 @@ export const initialState = {
 };
 export type LoungeState = typeof initialState;
 export type Action =
+ | {type:'reset-account'} | {type:'loaded';post:Post} | {type:'removed';id:string}
+ | {type:'photo-location';day:number;photo:string;info:PhotoDetails}
  | {type:'server-posts';posts:Post[]} | {type:'saved';post:Post}
  | { type:'profile';name:string;bio:string } | {type:'like';id:string} | {type:'delete';id:string} | {type:'restore'}
  | {type:'comment';id:string;name:string;text:string;noticeId:string} | {type:'read';id?:string}
@@ -28,7 +32,10 @@ export type Action =
  | {type:'remove-friend';name:string} | {type:'draft';draft:Post} | {type:'publish';id:string} | {type:'recent';values:string[]} | {type:'toggle-notification';index:number};
 export function loungeReducer(s:LoungeState,a:Action):LoungeState {
  switch(a.type){
- case 'server-posts':return {...s,posts:[...a.posts,...s.posts.filter(p=>!p.id.startsWith('mock-'))]};
+ case 'reset-account':return {...s,posts:[],draft:makeDraft(),name:'여행자',friends:[],notices:[],received:[],sent:[],deleted:null};
+ case 'loaded':return {...s,posts:[a.post,...s.posts.filter(p=>p.id!==a.post.id)]};
+ case 'removed':return {...s,posts:s.posts.filter(p=>p.id!==a.id),deleted:null};
+ case 'server-posts':return {...s,posts:a.posts};
  case 'saved':return {...s,posts:[a.post,...s.posts.filter(p=>p.id!==a.post.id)],draft:makeDraft()};
  case 'profile':return {...s,name:a.name,bio:a.bio};
  case 'like':return {...s,posts:s.posts.map(p=>p.id===a.id?{...p,liked:!p.liked,likes:p.likes+(p.liked?-1:1)}:p)};
@@ -39,22 +46,33 @@ export function loungeReducer(s:LoungeState,a:Action):LoungeState {
  case 'send':return s.friends.includes('세준')||s.sent.some(r=>r.code==='TRIP26'&&r.status==='pending')?s:{...s,sent:[{name:'세준',code:'TRIP26',status:'pending'},...s.sent.filter(r=>r.code!=='TRIP26')]};
  case 'request':{const request=s[a.direction].find(r=>r.code===a.code&&r.status==='pending');if(!request)return s;const accepted=a.status==='accepted';return {...s,[a.direction]:s[a.direction].map(r=>r.code===a.code?{...r,status:a.status}:r),friends:accepted&&!s.friends.includes(request.name)?[...s.friends,request.name]:s.friends,notices:accepted&&a.direction==='sent'?[{id:'accepted-'+a.code,type:'accepted',name:request.name,text:'이제 메이트가 되었어요.',read:false},...s.notices]:s.notices.map(n=>n.type==='request'&&n.name===request.name?{...n,read:true}:n)};}
  case 'remove-friend':return {...s,friends:s.friends.filter(n=>n!==a.name)};
+ case 'photo-location':return {...s,draft:{...s.draft,days:s.draft.days.map((d,i)=>i===a.day&&d.photos.includes(a.photo)&&!d.photoDetails?.[a.photo]?.locationSource?{...d,photoDetails:{...d.photoDetails,[a.photo]:a.info}}:d)}};
  case 'draft':return {...s,draft:a.draft};
  case 'publish':{const p={...s.draft,id:s.draft.id||a.id,author:s.name,title:s.draft.days[0].title};if(!p.title.trim())return s;return {...s,posts:[p,...s.posts.filter(x=>x.id!==p.id)],draft:makeDraft()};}
  case 'recent':return {...s,recent:a.values};
  case 'toggle-notification':return {...s,notificationSettings:s.notificationSettings.map((v,i)=>i===a.index?!v:v)};
  }
 }
-const Context=createContext<{state:LoungeState;dispatch:React.Dispatch<Action>;serverError:string;refreshPosts:()=>Promise<void>}|null>(null);
+const Context=createContext<{state:LoungeState;dispatch:React.Dispatch<Action>;serverError:string;retryConnection:()=>Promise<void>;loadPost:(id:string)=>Promise<void>}|null>(null);
 export function LoungeProvider({children}:{children:ReactNode}){
- const [state,dispatch]=useReducer(loungeReducer,initialState);
+ const [state,dispatch]=useReducer(loungeReducer,{...initialState,posts:[],friends:[],received:[],sent:[],notices:[],name:'여행자'});
+ const session=useSession();
+ const userId=session?.user.id;
  const [serverError,setServerError]=useState('');
- const refreshPosts=useCallback(async()=>{try{const posts=await listMockPosts();dispatch({type:'server-posts',posts});setServerError('')}catch(e){setServerError(e instanceof Error?e.message:'서버 연결 실패')}},[]);
+ useEffect(()=>{if(typeof window!=='undefined'&&window.location?.pathname==='/auth/callback')return;void restoreSession().catch(e=>setServerError(e.message));},[]);
+ const retryConnection=useCallback(async()=>{
+  try{const restored=await restoreSession();if(!restored){setServerError('');return;}const profile=await apiRequest<{nickname:string}>('/auth/web/me');dispatch({type:'profile',name:profile.nickname,bio:''});setServerError('')}
+  catch(e){setServerError(e instanceof Error?e.message:'서버 연결 실패')}
+ },[]);
+ const loadPost=useCallback(async(id:string)=>{if(!session)throw new Error('로그인 후 이용해 주세요.');dispatch({type:'loaded',post:await getPost(id,session.user.id)});},[session]);
  useEffect(()=>{
   let active=true;
-  listMockPosts().then(posts=>{if(active){dispatch({type:'server-posts',posts});setServerError('')}},error=>{if(active)setServerError(error instanceof Error?error.message:'서버 연결 실패')});
+  dispatch({type:'reset-account'});
+  if(userId){
+   apiRequest<{nickname:string}>('/auth/web/me').then(profile=>{if(active){dispatch({type:'profile',name:profile.nickname,bio:''});setServerError('')}},e=>{if(active)setServerError(e.message)});
+  }
   return ()=>{active=false};
- },[]);
- return <Context.Provider value={{state,dispatch,serverError,refreshPosts}}>{children}</Context.Provider>;
+ },[userId]);
+ return <Context.Provider value={{state,dispatch,serverError,retryConnection,loadPost}}>{children}</Context.Provider>;
 }
 export function useLounge(){const value=useContext(Context);if(!value)throw new Error('LoungeProvider is missing');return value;}

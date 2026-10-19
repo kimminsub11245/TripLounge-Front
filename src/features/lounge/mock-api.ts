@@ -57,3 +57,5 @@ export async function saveMockPost(draft: Post, author: string): Promise<Post> {
 
 export type PlaceResult = { id: string; place: string; address: string; latitude: number; longitude: number };
 export const searchPlaces = (query: string, kind: "keyword" | "address") => request<PlaceResult[]>(`/places?query=${encodeURIComponent(query)}&kind=${kind}`);
+
+export const addressAt = (latitude:number, longitude:number) => request<Omit<import('./store').PhotoDetails,'time'> | null>(`/places/reverse?latitude=${latitude}&longitude=${longitude}`);

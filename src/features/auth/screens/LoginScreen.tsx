@@ -1,8 +1,10 @@
+import {useEffect, useState} from 'react';
+import {signIn, resetSignIn, useSession, getAuthConfig} from '../session';
 import { TripTheme } from '@/constants/triplounge';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 // Temporary scenic images. Replace these sources when the final welcome artwork arrives.
@@ -17,6 +19,18 @@ const providers = [
 ] as const;
 
 export default function LoginScreen() {
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState('');
+ const [appleEnabled,setAppleEnabled]=useState(false);
+ const session=useSession();
+ useEffect(()=>{if(Platform.OS!=='web')return;let active=true;getAuthConfig().then(config=>{if(active)setAppleEnabled(config.appleEnabled)},()=>{});return ()=>{active=false};},[]);
+ const login=async(provider:'google'|'apple'|'kakao')=>{
+  if(busy)return;
+  setBusy(true);setError('');resetSignIn();
+  try{await signIn(provider)}
+  catch(e){setError(e instanceof Error?e.message:'로그인 서버에 연결하지 못했어요.')}
+  finally{setBusy(false)}
+ };
   return <SafeAreaView style={styles.screen}>
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
       <View style={styles.content}>
@@ -31,16 +45,17 @@ export default function LoginScreen() {
           <View style={styles.curve} />
         </View>
         <View style={styles.actions}>
-          {providers.map((provider) => <Pressable key={provider.id} accessibilityRole="button"
+          {providers.filter(provider=>provider.id!=='apple'||appleEnabled).map((provider) => <Pressable key={provider.id} accessibilityRole="button"
             accessibilityLabel={provider.label}
-            onPress={() => Alert.alert('로그인 준비 중', `${provider.label} 기능은 아직 인증 서버와 연결되지 않았어요.`)}
+            disabled={busy} onPress={() => void login(provider.id)}
             style={({ pressed }) => [styles.social, provider.id === 'kakao' && styles.kakao, pressed && styles.pressed]}>
             <FontAwesome name={provider.icon} color={provider.color} size={26} accessible={false} />
             <Text style={styles.buttonText}>{provider.label}</Text>
           </Pressable>)}
-          <Text style={styles.terms}>{'디자인 미리보기입니다.\n실제 로그인 기능은 아직 연결되지 않았어요.'}</Text>
+          {error?<Text accessibilityRole="alert" style={[styles.terms,{color:'#B33838'}]}>{error}</Text>:null}
+          <Text style={styles.terms}>{Platform.OS!=='web'?'앱 로그인은 준비 중이에요. 현재 웹에서 이용할 수 있어요.':busy?'로그인 진행 중…':'소셜 계정으로 로그인해 여행을 기록해 보세요.'}</Text>
           <Pressable onPress={() => router.replace('/home')} accessibilityRole="button" style={styles.browse}>
-            <Text style={styles.browseText}>홈 화면 둘러보기</Text>
+            <Text style={styles.browseText}>{session?'내 일기로 이동':'로그인 없이 둘러보기'}</Text>
           </Pressable>
         </View>
       </View>
