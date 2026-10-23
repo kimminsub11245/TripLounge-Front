@@ -1,12 +1,13 @@
 import { TripTheme } from '@/constants/triplounge';
 import { LoungeProvider } from '@/features/lounge/store';
-import { Stack } from 'expo-router';
+import { Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 
 export default function RootLayout() {
-  return (
-    <LoungeProvider>
+  const segments = useSegments();
+  const screen = (
+    <>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: TripTheme.background } }}>
         <Stack.Screen name="index" />
@@ -16,6 +17,7 @@ export default function RootLayout() {
         <Stack.Screen name="notifications" options={{ presentation: 'card' }} />
         <Stack.Screen name="profile" options={{ presentation: 'card' }} />
       </Stack>
-    </LoungeProvider>
+    </>
   );
+  return String(segments[0]) === 'share' ? screen : <LoungeProvider>{screen}</LoungeProvider>;
 }

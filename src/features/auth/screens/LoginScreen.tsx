@@ -1,11 +1,11 @@
-import {useEffect, useState} from 'react';
-import {signIn, resetSignIn, useSession, getAuthConfig} from '../session';
 import { TripTheme } from '@/constants/triplounge';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getAuthConfig, resetSignIn, signIn, useSession } from '../session';
 
 // Temporary scenic images. Replace these sources when the final welcome artwork arrives.
 const scenery = {

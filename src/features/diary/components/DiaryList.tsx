@@ -1,8 +1,8 @@
+import { TripTheme } from '@/constants/triplounge';
 import type { ReactElement } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { DiaryCard } from './DiaryCard';
 import type { DiarySummary } from '../types';
-import { TripTheme } from '@/constants/triplounge';
+import { DiaryCard } from './DiaryCard';
 
 interface Props {
   items: DiarySummary[];

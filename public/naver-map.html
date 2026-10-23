@@ -1,0 +1,62 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>사진 위치 네이버 지도</title>
+<style>html,body{height:100%;margin:0;font:14px system-ui;color:#223546}body{display:flex;flex-direction:column;background:#e0f3f3}form{display:flex;gap:8px;padding:10px}input{min-width:0;flex:1;padding:12px;border:1px solid #ccdfe0;border-radius:10px;font:inherit}button{padding:12px;border:0;border-radius:10px;background:#245b7a;color:white;font:inherit;cursor:pointer}#status{padding:10px;margin:0}#map{flex:1;min-height:180px}#results{max-height:140px;overflow:auto}#results button{display:block;width:100%;text-align:left;background:white;color:#223546;border-radius:0;border-bottom:1px solid #ddd}#select{margin:10px}button:disabled{opacity:.5}[hidden]{display:none!important}</style></head>
+<body><form id="search" hidden><input id="query" aria-label="도로명 또는 지번 주소" placeholder="도로명 또는 지번 주소"><button>검색</button></form><div id="results"></div><p id="status" role="status">네이버 지도를 불러오는 중…</p><div id="map"></div><button id="select" hidden disabled>이 위치 선택</button>
+<script>
+let config;try{config=JSON.parse(decodeURIComponent(location.hash.slice(1)));}catch{config={};}
+const status=document.getElementById('status'), select=document.getElementById('select');
+let map,marker,selected,sequence=0;
+const timer=setTimeout(()=>{status.textContent='지도를 불러오지 못했어요. 네트워크와 지도 설정을 확인해 주세요.';},15000);
+window.navermap_authFailure=()=>{clearTimeout(timer);status.textContent='네이버 지도 인증에 실패했어요. 지도 ID와 등록된 웹 주소를 확인해 주세요.';};
+function setLocation(point){
+ selected=point;select.disabled=false;
+ const pos=new naver.maps.LatLng(point.latitude,point.longitude);
+ if(marker)marker.setPosition(pos);else marker=new naver.maps.Marker({position:pos,map});
+ map.panTo(pos);status.textContent=point.address||'주소가 없는 위치예요. 선택하면 좌표가 저장돼요.';
+}
+window.initMap=()=>{
+ clearTimeout(timer);
+ const points=(config.points||[]).filter(p=>Number.isFinite(p.latitude)&&Math.abs(p.latitude)<=90&&Number.isFinite(p.longitude)&&Math.abs(p.longitude)<=180);
+ const first=points[0];
+ map=new naver.maps.Map('map',{center:new naver.maps.LatLng(first?.latitude??36.35,first?.longitude??127.38),zoom:first?14:7,zoomControl:true});
+ if(config.picker){
+  document.getElementById('search').hidden=false;select.hidden=false;
+  status.textContent='주소로 검색하거나 지도를 눌러 사진 위치를 선택하세요.';
+  if(first)setLocation(first);
+  naver.maps.Event.addListener(map,'click',e=>{
+   const request=++sequence;select.disabled=true;status.textContent='주소 확인 중…';
+   naver.maps.Service.reverseGeocode({coords:e.coord,orders:[naver.maps.Service.OrderType.ADDR,naver.maps.Service.OrderType.ROAD_ADDR].join(',')},(code,response)=>{
+    if(request!==sequence)return;
+    const address=code===naver.maps.Service.Status.OK?(response.v2.address.roadAddress||response.v2.address.jibunAddress||''):'';
+    setLocation({latitude:e.coord.lat(),longitude:e.coord.lng(),address,place:address});
+   });
+  });
+ }else{
+  const bounds=new naver.maps.LatLngBounds();
+  for(const p of points){const pos=new naver.maps.LatLng(p.latitude,p.longitude);bounds.extend(pos);const pin=new naver.maps.Marker({position:pos,map,title:p.place||p.address||'사진 위치'});naver.maps.Event.addListener(pin,'click',()=>{status.textContent=p.place||p.address||'사진 위치';});}
+  if(points.length>1)map.fitBounds(bounds,{top:40,right:40,bottom:40,left:40});
+  status.textContent=points.length?'사진 위치 '+points.length+'곳 · 핀을 누르면 장소가 표시돼요.':'이 일차에는 저장된 사진 좌표가 없어요.';
+ }
+};
+document.getElementById('query').oninput=()=>{sequence++;select.disabled=true;document.getElementById('results').replaceChildren();};
+document.getElementById('search').onsubmit=e=>{
+ e.preventDefault();if(!map)return;
+ const query=document.getElementById('query').value.trim();if(!query)return;
+ const request=++sequence;select.disabled=true;
+ const list=document.getElementById('results');list.replaceChildren();status.textContent='주소 검색 중…';
+ naver.maps.Service.geocode({query},(code,response)=>{
+  if(request!==sequence)return;
+  if(code!==naver.maps.Service.Status.OK){status.textContent='주소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요.';return;}
+  const addresses=response.v2.addresses;
+  status.textContent=addresses.length?'검색 결과를 선택하세요.':'검색 결과가 없어요. 정확한 주소를 입력하거나 지도에서 선택해 주세요.';
+  for(const address of addresses){const button=document.createElement('button');button.textContent=address.roadAddress||address.jibunAddress;button.onclick=()=>{sequence++;list.replaceChildren();setLocation({latitude:Number(address.y),longitude:Number(address.x),address:button.textContent,place:button.textContent});};list.append(button);}
+ });
+};
+select.onclick=()=>{
+ if(!selected)return;
+ const message={type:'triplounge-location',location:selected};
+ if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(message));
+ else window.parent.postMessage(message,location.origin);
+};
+if(config.key){const script=document.createElement('script');script.src='https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId='+encodeURIComponent(config.key)+'&submodules=geocoder&callback=initMap';script.onerror=()=>{clearTimeout(timer);status.textContent='네이버 지도에 연결할 수 없어요.';};document.head.append(script);}
+else{clearTimeout(timer);status.textContent='네이버 지도 ID가 설정되지 않았어요.';}
+</script></body></html>
