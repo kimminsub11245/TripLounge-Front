@@ -60,3 +60,8 @@ npx expo export --platform web
 ```
 
 API 테스트는 대체 응답 기반이다. 실제 Supabase 연결 검증이나 배포 완료를 뜻하지 않는다. 서버 설정과 배포 rewrite는 API-CONNECTION.md를 참고한다.
+
+
+## 네이버 지도
+
+`features/maps/naver-map.ts`와 `public/naver-map.html`이 지도 설정/페이지를 담당한다. 기존 `lounge/DiaryMap`, `MapScreen`, `PhotoInfo`, `DiaryScreens`, `post-api`에서 호출한다. 사진 좌표를 시간순으로 정렬하는 `dayMapPoints`는 상세 지도와 공통 일기 본문에서 함께 사용한다. 공통 본문을 쓰는 공유 웹에도 하단 지도가 표시된다.

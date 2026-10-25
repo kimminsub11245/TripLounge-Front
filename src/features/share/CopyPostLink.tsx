@@ -7,6 +7,7 @@ export function CopyPostLink({id, visibility}: {id: string; visibility: string})
   const [notice, setNotice] = useState('');
   const [manualLink, setManualLink] = useState('');
   async function copy() {
+    if(id.startsWith('local-')){setNotice('임시 일기는 서버에 저장되지 않아 공유할 수 없어요.');return;}
     if (visibility !== '전체공개') { setNotice('전체공개 일기만 링크로 공유할 수 있어요.'); return; }
     const base = process.env.EXPO_PUBLIC_WEB_URL || (Platform.OS === 'web' ? window.location.origin : '');
     if (!base) { setNotice('공유 웹 주소가 아직 준비되지 않았어요.'); return; }

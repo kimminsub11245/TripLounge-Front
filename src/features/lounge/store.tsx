@@ -64,7 +64,7 @@ export function LoungeProvider({children}:{children:ReactNode}){
   try{const restored=await restoreSession();if(!restored){setServerError('');return;}const profile=await apiRequest<{nickname:string}>('/auth/web/me');dispatch({type:'profile',name:profile.nickname,bio:''});setServerError('')}
   catch(e){setServerError(e instanceof Error?e.message:'서버 연결 실패')}
  },[]);
- const loadPost=useCallback(async(id:string)=>{if(!session)throw new Error('로그인 후 이용해 주세요.');dispatch({type:'loaded',post:await getPost(id,session.user.id)});},[session]);
+ const loadPost=useCallback(async(id:string)=>{if(__DEV__&&id.startsWith('local-'))return;if(!session)throw new Error('로그인 후 이용해 주세요.');dispatch({type:'loaded',post:await getPost(id,session.user.id)});},[session]);
  useEffect(()=>{
   let active=true;
   dispatch({type:'reset-account'});
