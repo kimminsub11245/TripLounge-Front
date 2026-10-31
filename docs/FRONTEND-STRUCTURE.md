@@ -65,3 +65,9 @@ API 테스트는 대체 응답 기반이다. 실제 Supabase 연결 검증이나
 ## 네이버 지도
 
 `features/maps/naver-map.ts`와 `public/naver-map.html`이 지도 설정/페이지를 담당한다. 기존 `lounge/DiaryMap`, `MapScreen`, `PhotoInfo`, `DiaryScreens`, `post-api`에서 호출한다. 사진 좌표를 시간순으로 정렬하는 `dayMapPoints`는 상세 지도와 공통 일기 본문에서 함께 사용한다. 공통 본문을 쓰는 공유 웹에도 하단 지도가 표시된다.
+
+## 미사용 코드 정리
+
+화면 경로(`src/app`)에서 시작하는 import/export 관계와 플랫폼별 파일을 확인해 참조되지 않는 이전 피드·샘플 테마·중복 설정 화면 코드를 제거했다. `mock-api.ts`의 사용하지 않는 더미 조회·저장·검색 함수는 제거하고, 호출 중인 사진 URL 변환만 `photo-uri.ts`에 남겼다. `DiaryScreens`, `FeedScreens`, `CommunityScreens`, `store`, `ui` 등 긴 소스는 JSX와 함수 단위로 줄을 나눴다.
+
+앱 설정에서 참조하는 아이콘·스플래시 이미지와 별도 디자인 미리보기는 유지한다. 기능 폴더 이동과 Git 브랜치 재구성은 이번 정리 범위에 포함하지 않는다.

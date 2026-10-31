@@ -1,22 +1,64 @@
 import type { Day } from '../lounge/store';
-export type MapPoint = {latitude: number; longitude: number; place?: string; address?: string; time?: string};
-export type NaverMapProps = {points: MapPoint[]; picker?: boolean; onSelect?: (point: MapPoint) => void};
+export type MapPoint = {
+  latitude: number;
+  longitude: number;
+  place?: string;
+  address?: string;
+  time?: string;
+};
+export type NaverMapProps = {
+  points: MapPoint[];
+  picker?: boolean;
+  onSelect?: (point: MapPoint) => void;
+};
 export function mapUrl(base: string, points: MapPoint[], picker = false) {
- const key = process.env.EXPO_PUBLIC_NAVER_MAP_KEY_ID;
- if (!base || !key) return '';
- return `${base.replace(/\/$/, '')}/naver-map.html#${encodeURIComponent(JSON.stringify({key, points, picker}))}`;
+  const key = process.env.EXPO_PUBLIC_NAVER_MAP_KEY_ID;
+  if (!base || !key) return '';
+  return `${base.replace(/\/$/, '')}/naver-map.html#${encodeURIComponent(JSON.stringify({ key, points, picker }))}`;
 }
 export function selectedLocation(message: unknown): MapPoint | null {
- if (!message || typeof message !== 'object' || !('type' in message) || message.type !== 'triplounge-location' || !('location' in message)) return null;
- const point = message.location as MapPoint | null;
- if (!point || !Number.isFinite(point.latitude) || Math.abs(point.latitude) > 90 || !Number.isFinite(point.longitude) || Math.abs(point.longitude) > 180) return null;
- return {latitude: point.latitude, longitude: point.longitude, place: typeof point.place === 'string' ? point.place : '', address: typeof point.address === 'string' ? point.address : ''};
+  if (
+    !message ||
+    typeof message !== 'object' ||
+    !('type' in message) ||
+    message.type !== 'triplounge-location' ||
+    !('location' in message)
+  )
+    return null;
+  const point = message.location as MapPoint | null;
+  if (
+    !point ||
+    !Number.isFinite(point.latitude) ||
+    Math.abs(point.latitude) > 90 ||
+    !Number.isFinite(point.longitude) ||
+    Math.abs(point.longitude) > 180
+  )
+    return null;
+  return {
+    latitude: point.latitude,
+    longitude: point.longitude,
+    place: typeof point.place === 'string' ? point.place : '',
+    address: typeof point.address === 'string' ? point.address : '',
+  };
 }
 
 export function dayMapPoints(day?: Day): MapPoint[] {
- return (day?.photos.flatMap(photo=>{
-  const info=day.photoDetails?.[photo];
-  return info&&Number.isFinite(info.latitude)&&Number.isFinite(info.longitude)
-   ?[{latitude:info.latitude!,longitude:info.longitude!,place:info.place,address:info.address,time:info.time}]:[];
- })||[]).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
+  return (
+    day?.photos.flatMap((photo) => {
+      const info = day.photoDetails?.[photo];
+      return info &&
+        Number.isFinite(info.latitude) &&
+        Number.isFinite(info.longitude)
+        ? [
+            {
+              latitude: info.latitude!,
+              longitude: info.longitude!,
+              place: info.place,
+              address: info.address,
+              time: info.time,
+            },
+          ]
+        : [];
+    }) || []
+  ).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
 }

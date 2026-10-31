@@ -1,36 +1,452 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { photoSource, useLounge, type Post } from './store';
-import { Avatar, Button, C, Header, Heading, Icon, Page, Row, S, Sheet, Tap } from './ui';
+import {
+  Avatar,
+  Button,
+  C,
+  Header,
+  Heading,
+  Icon,
+  Page,
+  Row,
+  S,
+  Sheet,
+  Tap,
+} from './ui';
 
-export const openPost=(id:string)=>router.push({pathname:'/diary/[id]',params:{id}});
-export function TravelCard({post,compact=false,collage=false}:{post:Post;compact?:boolean;collage?:boolean}){
- const {state}=useLounge();const pictures=post.days.flatMap(d=>d.photos);const author=post.owner==='me'?state.name:post.author;
- return <Pressable accessibilityRole="button" accessibilityLabel={`${post.title} 열기`} onPress={()=>openPost(post.id)} style={compact?F.compact:S.card}>
-  {compact?<><Image source={photoSource(pictures[0]??0)} contentFit="cover" style={F.thumb}/><View style={{flex:1,gap:5}}><Text style={F.cardTitle} numberOfLines={2}>{post.title}</Text><Text style={S.small}>{post.startDate}</Text><Text style={S.small}>사진 {pictures.length}장 · 메이트 {post.mates.length}명</Text></View><Icon name="chevron-forward" size={16} color={C.muted}/></>:<>
-   {collage?<View style={F.collage}><Image source={photoSource(pictures[0]??0)} contentFit="cover" style={F.mainImage}/><View style={F.sideImages}>{[pictures[1]??pictures[0]??1,pictures[2]??pictures[0]??2].map((p,i)=><Image key={i} source={photoSource(p)} contentFit="cover" style={F.sideImage}/>)}</View></View>:<><View style={[S.row,{justifyContent:'space-between',marginBottom:12}]}><Text style={S.tag}>{post.city}</Text><Text style={S.small}>{post.startDate}</Text></View><View style={F.strip}>{pictures.slice(0,3).map((p,i)=><Image key={i} source={photoSource(p)} contentFit="cover" style={F.stripPhoto}/>)}</View></>}
-   <Text style={[F.cardTitle,{marginTop:13,marginBottom:8}]}>{post.title}</Text><View style={[S.row,{justifyContent:'space-between'}]}><Text style={S.small}>{post.startDate} – {post.endDate}</Text><View style={S.row}><Icon name="heart-outline" size={14} color={C.muted}/><Text style={S.small}>{post.likes}</Text></View></View>{collage&&<View style={[S.row,{marginTop:13}]}><Avatar name={author}/><Text style={S.small}>{author} · 함께한 메이트 {post.mates.length}명</Text></View>}
-  </>}
- </Pressable>;
+export const openPost = (id: string) =>
+  router.push({ pathname: '/diary/[id]', params: { id } });
+export function TravelCard({
+  post,
+  compact = false,
+  collage = false,
+}: {
+  post: Post;
+  compact?: boolean;
+  collage?: boolean;
+}) {
+  const { state } = useLounge();
+  const pictures = post.days.flatMap((d) => d.photos);
+  const author = post.owner === 'me' ? state.name : post.author;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${post.title} 열기`}
+      onPress={() => openPost(post.id)}
+      style={compact ? F.compact : S.card}
+    >
+      {compact ? (
+        <>
+          <Image
+            source={photoSource(pictures[0] ?? 0)}
+            contentFit="cover"
+            style={F.thumb}
+          />
+          <View style={{ flex: 1, gap: 5 }}>
+            <Text style={F.cardTitle} numberOfLines={2}>
+              {post.title}
+            </Text>
+            <Text style={S.small}>{post.startDate}</Text>
+            <Text style={S.small}>
+              사진 {pictures.length}장 · 메이트 {post.mates.length}명
+            </Text>
+          </View>
+          <Icon name="chevron-forward" size={16} color={C.muted} />
+        </>
+      ) : (
+        <>
+          {collage ? (
+            <View style={F.collage}>
+              <Image
+                source={photoSource(pictures[0] ?? 0)}
+                contentFit="cover"
+                style={F.mainImage}
+              />
+              <View style={F.sideImages}>
+                {[
+                  pictures[1] ?? pictures[0] ?? 1,
+                  pictures[2] ?? pictures[0] ?? 2,
+                ].map((p, i) => (
+                  <Image
+                    key={i}
+                    source={photoSource(p)}
+                    contentFit="cover"
+                    style={F.sideImage}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : (
+            <>
+              <View
+                style={[
+                  S.row,
+                  { justifyContent: 'space-between', marginBottom: 12 },
+                ]}
+              >
+                <Text style={S.tag}>{post.city}</Text>
+                <Text style={S.small}>{post.startDate}</Text>
+              </View>
+              <View style={F.strip}>
+                {pictures.slice(0, 3).map((p, i) => (
+                  <Image
+                    key={i}
+                    source={photoSource(p)}
+                    contentFit="cover"
+                    style={F.stripPhoto}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+          <Text style={[F.cardTitle, { marginTop: 13, marginBottom: 8 }]}>
+            {post.title}
+          </Text>
+          <View style={[S.row, { justifyContent: 'space-between' }]}>
+            <Text style={S.small}>
+              {post.startDate} – {post.endDate}
+            </Text>
+            <View style={S.row}>
+              <Icon name="heart-outline" size={14} color={C.muted} />
+              <Text style={S.small}>{post.likes}</Text>
+            </View>
+          </View>
+          {collage && (
+            <View style={[S.row, { marginTop: 13 }]}>
+              <Avatar name={author} />
+              <Text style={S.small}>
+                {author} · 함께한 메이트 {post.mates.length}명
+              </Text>
+            </View>
+          )}
+        </>
+      )}
+    </Pressable>
+  );
 }
-function SearchBar({mine=false}:{mine?:boolean}){return <Pressable accessibilityRole="button" onPress={()=>router.push({pathname:'/search',params:{mine:mine?'1':'0'}})} style={F.search}><Icon name="search-outline" size={20}/><Text style={{color:C.muted,fontSize:13}}>{mine?'내가 쓴 일기 검색하기':'어디로 떠나볼까요?'}</Text></Pressable>}
-function Feed({mine=false}:{mine?:boolean}){
- const {state,dispatch,serverError,retryConnection}=useLounge();const [compact,setCompact]=useState(false);const [sort,setSort]=useState('recent');const [sorting,setSorting]=useState(false);
- const items=state.posts.filter(p=>!mine||p.owner==='me').slice().sort((a,b)=>sort==='oldest'?(a.startDate||'').localeCompare(b.startDate||''):(b.startDate||'').localeCompare(a.startDate||''));
- return <SafeAreaView edges={['top','left','right']} style={S.screen}><Header/><FlatList data={items} keyExtractor={p=>p.id} showsVerticalScrollIndicator={false} contentContainerStyle={F.feed} renderItem={({item})=><TravelCard post={item} compact={mine&&compact} collage={!mine}/>}
- ListHeaderComponent={<>{serverError?<View style={S.card}><Text style={{color:C.red}}>{serverError}</Text><Button secondary label="서버 다시 연결" onPress={()=>void retryConnection()}/></View>:null}<Heading title={mine?'열어본 여행일기':'여행 이야기'} sub={'이번에 작성하거나 열어본 일기예요. 전체 목록은 준비 중이에요.'}/><SearchBar mine={mine}/>{mine?<View style={[S.row,{justifyContent:'space-between',marginBottom:16}]}><Pressable accessibilityRole="button" onPress={()=>setSorting(true)} style={S.pill}><Text style={{color:C.navy}}>{sort==='oldest'?'오래된순':'최신순'} ⌄</Text></Pressable><View style={F.segment}><Tap label="카드형 보기" onPress={()=>setCompact(false)}><Icon name="grid-outline" color={!compact?C.navy:C.muted}/></Tap><Tap label="단축형 보기" onPress={()=>setCompact(true)}><Icon name="list-outline" color={compact?C.navy:C.muted}/></Tap></View></View>:<View style={[S.row,{marginBottom:20}]}>{[['recent','최신순'],['oldest','오래된순']].map(([key,label])=><Pressable key={key} accessibilityRole="button" onPress={()=>setSort(key)} style={[S.pill,sort===key&&{backgroundColor:C.navy}]}><Text style={{fontSize:12,color:sort===key?'white':C.muted}}>{label}</Text></Pressable>)}</View>}{mine&&state.deleted&&<View style={S.card}><Text style={S.sub}>삭제한 일기를 되돌릴 수 있어요.</Text><Button label="삭제 되돌리기" secondary onPress={()=>dispatch({type:'restore'})}/></View>}</>}
- ListEmptyComponent={<View style={S.card}><Text style={S.empty}>이번에 열어본 일기가 없어요.</Text><Button label="첫 여행일기 쓰기" onPress={()=>router.push('/diary/create')}/></View>}
- ListFooterComponent={<Text style={S.empty}>작은 순간이 모여, 오래 남을 여행이 돼요.</Text>} keyboardShouldPersistTaps="handled"/>{sorting&&<Sheet title="일기 정렬" onClose={()=>setSorting(false)}>{[['recent','최신순'],['oldest','오래된순']].map(([key,label])=><Row key={key} title={label} onPress={()=>{setSort(key);setSorting(false)}}>{sort===key?<Icon name="checkmark"/>:<View/>}</Row>)}</Sheet>}</SafeAreaView>;
+function SearchBar({ mine = false }: { mine?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() =>
+        router.push({ pathname: '/search', params: { mine: mine ? '1' : '0' } })
+      }
+      style={F.search}
+    >
+      <Icon name="search-outline" size={20} />
+      <Text style={{ color: C.muted, fontSize: 13 }}>
+        {mine ? '내가 쓴 일기 검색하기' : '어디로 떠나볼까요?'}
+      </Text>
+    </Pressable>
+  );
 }
-export function HomeScreen(){return <Feed/>}
-export function DiariesScreen(){return <Feed mine/>}
-export function SearchScreen(){
- const {mine}=useLocalSearchParams<{mine?:string}>();const {state,dispatch}=useLounge();const [query,setQuery]=useState('');const [submitted,setSubmitted]=useState('');
- function search(text:string){const value=text.trim();setQuery(value);setSubmitted(value);if(value)dispatch({type:'recent',values:[value,...state.recent.filter(x=>x!==value)].slice(0,8)})}
- const items=state.posts.filter(p=>(mine!=='1'||p.owner==='me')&&(p.title+p.city+p.author).includes(submitted));
- return <Page title="검색"><View style={F.search}><Icon name="search-outline"/><TextInput accessibilityLabel="검색어" style={{flex:1,color:C.ink}} value={query} onChangeText={setQuery} placeholder="장소, 여행일기를 검색해 보세요" returnKeyType="search" onSubmitEditing={()=>search(query)}/><Tap label="검색" onPress={()=>search(query)}><Icon name="arrow-forward" size={18}/></Tap></View>{submitted?<><Heading title={`‘${submitted}’`} sub={`여행일기 ${items.length}개의 검색 결과`}/>{items.map(p=><TravelCard key={p.id} post={p} collage/>)}{!items.length&&<Text style={S.empty}>다른 여행지로 검색해 보세요.</Text>}</>:<><View style={[S.row,{justifyContent:'space-between',marginBottom:16}]}><Text style={S.section}>최근 검색어</Text><Tap label="최근 검색어 전체삭제" onPress={()=>dispatch({type:'recent',values:[]})}><Text style={S.small}>전체삭제</Text></Tap></View><View style={S.group}>{state.recent.map(t=><View key={t} style={S.listRow}><Icon name="time-outline" size={18} color={C.muted}/><Pressable style={{flex:1}} onPress={()=>search(t)}><Text style={S.body}>{t}</Text></Pressable><Tap label={`${t} 삭제`} onPress={()=>dispatch({type:'recent',values:state.recent.filter(x=>x!==t)})}><Icon name="close" size={18} color={C.muted}/></Tap></View>)}</View><Text style={S.label}>추천 여행지</Text><View style={S.row}>{['진주','부산'].map(t=><Button key={t} secondary label={`#${t}`} onPress={()=>search(t)}/>)}</View></>}</Page>
+function Feed({ mine = false }: { mine?: boolean }) {
+  const { state, dispatch, serverError, retryConnection } = useLounge();
+  const [compact, setCompact] = useState(false);
+  const [sort, setSort] = useState('recent');
+  const [sorting, setSorting] = useState(false);
+  const items = state.posts
+    .filter((p) => !mine || p.owner === 'me')
+    .slice()
+    .sort((a, b) =>
+      sort === 'oldest'
+        ? (a.startDate || '').localeCompare(b.startDate || '')
+        : (b.startDate || '').localeCompare(a.startDate || ''),
+    );
+  return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={S.screen}>
+      <Header />
+      <FlatList
+        data={items}
+        keyExtractor={(p) => p.id}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={F.feed}
+        renderItem={({ item }) => (
+          <TravelCard post={item} compact={mine && compact} collage={!mine} />
+        )}
+        ListHeaderComponent={
+          <>
+            {serverError ? (
+              <View style={S.card}>
+                <Text style={{ color: C.red }}>{serverError}</Text>
+                <Button
+                  secondary
+                  label="서버 다시 연결"
+                  onPress={() => void retryConnection()}
+                />
+              </View>
+            ) : null}
+            <Heading
+              title={mine ? '열어본 여행일기' : '여행 이야기'}
+              sub={
+                '이번에 작성하거나 열어본 일기예요. 전체 목록은 준비 중이에요.'
+              }
+            />
+            <SearchBar mine={mine} />
+            {mine ? (
+              <View
+                style={[
+                  S.row,
+                  { justifyContent: 'space-between', marginBottom: 16 },
+                ]}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setSorting(true)}
+                  style={S.pill}
+                >
+                  <Text style={{ color: C.navy }}>
+                    {sort === 'oldest' ? '오래된순' : '최신순'} ⌄
+                  </Text>
+                </Pressable>
+                <View style={F.segment}>
+                  <Tap label="카드형 보기" onPress={() => setCompact(false)}>
+                    <Icon
+                      name="grid-outline"
+                      color={!compact ? C.navy : C.muted}
+                    />
+                  </Tap>
+                  <Tap label="단축형 보기" onPress={() => setCompact(true)}>
+                    <Icon
+                      name="list-outline"
+                      color={compact ? C.navy : C.muted}
+                    />
+                  </Tap>
+                </View>
+              </View>
+            ) : (
+              <View style={[S.row, { marginBottom: 20 }]}>
+                {[
+                  ['recent', '최신순'],
+                  ['oldest', '오래된순'],
+                ].map(([key, label]) => (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    onPress={() => setSort(key)}
+                    style={[
+                      S.pill,
+                      sort === key && { backgroundColor: C.navy },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: sort === key ? 'white' : C.muted,
+                      }}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            {mine && state.deleted && (
+              <View style={S.card}>
+                <Text style={S.sub}>삭제한 일기를 되돌릴 수 있어요.</Text>
+                <Button
+                  label="삭제 되돌리기"
+                  secondary
+                  onPress={() => dispatch({ type: 'restore' })}
+                />
+              </View>
+            )}
+          </>
+        }
+        ListEmptyComponent={
+          <View style={S.card}>
+            <Text style={S.empty}>이번에 열어본 일기가 없어요.</Text>
+            <Button
+              label="첫 여행일기 쓰기"
+              onPress={() => router.push('/diary/create')}
+            />
+          </View>
+        }
+        ListFooterComponent={
+          <Text style={S.empty}>작은 순간이 모여, 오래 남을 여행이 돼요.</Text>
+        }
+        keyboardShouldPersistTaps="handled"
+      />
+      {sorting && (
+        <Sheet title="일기 정렬" onClose={() => setSorting(false)}>
+          {[
+            ['recent', '최신순'],
+            ['oldest', '오래된순'],
+          ].map(([key, label]) => (
+            <Row
+              key={key}
+              title={label}
+              onPress={() => {
+                setSort(key);
+                setSorting(false);
+              }}
+            >
+              {sort === key ? <Icon name="checkmark" /> : <View />}
+            </Row>
+          ))}
+        </Sheet>
+      )}
+    </SafeAreaView>
+  );
 }
-const F=StyleSheet.create({feed:{paddingHorizontal:24,paddingBottom:20,width:'100%',maxWidth:540,alignSelf:'center'},search:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'white',borderRadius:14,minHeight:52,paddingHorizontal:15,marginBottom:24},cardTitle:{fontSize:15,lineHeight:23,fontWeight:'600',color:C.ink},collage:{flexDirection:'row',height:200,gap:5},mainImage:{flex:1.1,borderRadius:12},sideImages:{flex:1,gap:5},sideImage:{flex:1,borderRadius:12},strip:{flexDirection:'row',gap:6},stripPhoto:{flex:1,height:136,borderRadius:11},compact:{flexDirection:'row',alignItems:'center',gap:13,padding:16,backgroundColor:'white',borderRadius:18,marginBottom:10},thumb:{width:76,height:80,borderRadius:12},segment:{flexDirection:'row',backgroundColor:'#CBE8E8',borderRadius:10}});
+export function HomeScreen() {
+  return <Feed />;
+}
+export function DiariesScreen() {
+  return <Feed mine />;
+}
+export function SearchScreen() {
+  const { mine } = useLocalSearchParams<{ mine?: string }>();
+  const { state, dispatch } = useLounge();
+  const [query, setQuery] = useState('');
+  const [submitted, setSubmitted] = useState('');
+  function search(text: string) {
+    const value = text.trim();
+    setQuery(value);
+    setSubmitted(value);
+    if (value)
+      dispatch({
+        type: 'recent',
+        values: [value, ...state.recent.filter((x) => x !== value)].slice(0, 8),
+      });
+  }
+  const items = state.posts.filter(
+    (p) =>
+      (mine !== '1' || p.owner === 'me') &&
+      (p.title + p.city + p.author).includes(submitted),
+  );
+  return (
+    <Page title="검색">
+      <View style={F.search}>
+        <Icon name="search-outline" />
+        <TextInput
+          accessibilityLabel="검색어"
+          style={{ flex: 1, color: C.ink }}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="장소, 여행일기를 검색해 보세요"
+          returnKeyType="search"
+          onSubmitEditing={() => search(query)}
+        />
+        <Tap label="검색" onPress={() => search(query)}>
+          <Icon name="arrow-forward" size={18} />
+        </Tap>
+      </View>
+      {submitted ? (
+        <>
+          <Heading
+            title={`‘${submitted}’`}
+            sub={`여행일기 ${items.length}개의 검색 결과`}
+          />
+          {items.map((p) => (
+            <TravelCard key={p.id} post={p} collage />
+          ))}
+          {!items.length && (
+            <Text style={S.empty}>다른 여행지로 검색해 보세요.</Text>
+          )}
+        </>
+      ) : (
+        <>
+          <View
+            style={[
+              S.row,
+              { justifyContent: 'space-between', marginBottom: 16 },
+            ]}
+          >
+            <Text style={S.section}>최근 검색어</Text>
+            <Tap
+              label="최근 검색어 전체삭제"
+              onPress={() => dispatch({ type: 'recent', values: [] })}
+            >
+              <Text style={S.small}>전체삭제</Text>
+            </Tap>
+          </View>
+          <View style={S.group}>
+            {state.recent.map((t) => (
+              <View key={t} style={S.listRow}>
+                <Icon name="time-outline" size={18} color={C.muted} />
+                <Pressable style={{ flex: 1 }} onPress={() => search(t)}>
+                  <Text style={S.body}>{t}</Text>
+                </Pressable>
+                <Tap
+                  label={`${t} 삭제`}
+                  onPress={() =>
+                    dispatch({
+                      type: 'recent',
+                      values: state.recent.filter((x) => x !== t),
+                    })
+                  }
+                >
+                  <Icon name="close" size={18} color={C.muted} />
+                </Tap>
+              </View>
+            ))}
+          </View>
+          <Text style={S.label}>추천 여행지</Text>
+          <View style={S.row}>
+            {['진주', '부산'].map((t) => (
+              <Button
+                key={t}
+                secondary
+                label={`#${t}`}
+                onPress={() => search(t)}
+              />
+            ))}
+          </View>
+        </>
+      )}
+    </Page>
+  );
+}
+const F = StyleSheet.create({
+  feed: {
+    paddingHorizontal: 24,
+    paddingBottom: 20,
+    width: '100%',
+    maxWidth: 540,
+    alignSelf: 'center',
+  },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'white',
+    borderRadius: 14,
+    minHeight: 52,
+    paddingHorizontal: 15,
+    marginBottom: 24,
+  },
+  cardTitle: { fontSize: 15, lineHeight: 23, fontWeight: '600', color: C.ink },
+  collage: { flexDirection: 'row', height: 200, gap: 5 },
+  mainImage: { flex: 1.1, borderRadius: 12 },
+  sideImages: { flex: 1, gap: 5 },
+  sideImage: { flex: 1, borderRadius: 12 },
+  strip: { flexDirection: 'row', gap: 6 },
+  stripPhoto: { flex: 1, height: 136, borderRadius: 11 },
+  compact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    padding: 16,
+    backgroundColor: 'white',
+    borderRadius: 18,
+    marginBottom: 10,
+  },
+  thumb: { width: 76, height: 80, borderRadius: 12 },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: '#CBE8E8',
+    borderRadius: 10,
+  },
+});
