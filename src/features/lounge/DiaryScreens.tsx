@@ -1,3 +1,5 @@
+import DiaryEditor from '../diary/DiaryEditor';
+import { documentBody } from '../diary/diary-document';
 import {
   DayTabs as Days,
   DiaryContent,
@@ -172,6 +174,7 @@ export function CreateScreen() {
               day,
               photo: asset.uri,
               info: {
+                previewUrl: photo.imageUrl,
                 place: photo.address || '',
                 address: photo.address || undefined,
                 latitude,
@@ -232,7 +235,8 @@ export function CreateScreen() {
       if (!session) throw new Error('로그인 후 일기를 발행해 주세요.');
       const post = await savePost(draft, session.user.id);
       dispatch({ type: 'saved', post });
-      router.replace({ pathname: '/diary/[id]', params: { id: post.id } });
+      router.dismissTo('/home');
+      router.push({ pathname: '/diary/[id]', params: { id: post.id } });
     } catch (e) {
       setError(
         e instanceof Error
@@ -321,7 +325,7 @@ export function CreateScreen() {
     return <TripDates draft={draft} onNext={(next) => update(next)} />;
   if (step === 'editor')
     return (
-      <SafeAreaView edges={['top', 'left', 'right']} style={S.screen}>
+      <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={S.screen}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -335,110 +339,54 @@ export function CreateScreen() {
             }
           />
           <Days count={draft.days.length} day={day} onChange={setDay} />
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            style={D.paperScroll}
-            contentContainerStyle={[
-              S.paper,
-              { width: '100%', maxWidth: 540, alignSelf: 'center' },
-            ]}
-          >
-            <View style={[S.row, { justifyContent: 'space-between' }]}>
-              <Text style={S.small}>{dateLabel}</Text>
-              <Text style={S.small}>여행의 {day + 1}번째 페이지</Text>
-            </View>
-            <TextInput
-              accessibilityLabel="일기 제목"
-              placeholder="제목을 입력하세요"
-              value={current.title}
-              onChangeText={(title) => updateDay({ title })}
-              style={S.noteTitle}
-            />
-            <TextInput
-              accessibilityLabel="일기 내용"
-              placeholder="오늘의 여행 이야기를 남겨보세요."
-              value={current.body}
-              onChangeText={(body) => updateDay({ body })}
-              multiline
-              style={[
-                S.noteBody,
-                {
-                  minHeight: 150,
-                  fontSize: current.size,
-                  fontWeight: current.bold ? '700' : '400',
-                  color: current.color ? C.navy : C.ink,
-                  backgroundColor: current.highlight
-                    ? '#FFF6C9'
-                    : 'transparent',
-                },
-              ]}
-            />
-            {error ? (
-              <Text style={{ color: C.red, marginBottom: 18 }}>{error}</Text>
-            ) : null}
-            {current.photos.map((p, i) => (
-              <View key={`${p}-${i}`} style={{ marginBottom: 22 }}>
-                <Image
-                  source={photoSource(p)}
-                  contentFit="cover"
-                  style={S.photo}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`사진 ${i + 1} 관리`}
-                  style={D.photoMenu}
-                  onPress={() => setPhotoMenu(i)}
-                >
-                  <Text>•••</Text>
-                </Pressable>
-                <Text style={[S.small, { marginTop: 8 }]}>
-                  {current.photoDetails?.[p]?.place ||
-                    current.photoDetails?.[p]?.locationStatus ||
-                    '장소를 입력해 주세요'}
-                </Text>
+          <View style={[D.paperScroll, { minHeight: 0 }]}>
+            <View
+              style={{
+                width: '100%',
+                maxWidth: 540,
+                alignSelf: 'center',
+                paddingHorizontal: 24,
+                paddingTop: 18,
+              }}
+            >
+              <View style={[S.row, { justifyContent: 'space-between' }]}>
+                <Text style={S.small}>{dateLabel}</Text>
+                <Text style={S.small}>여행의 {day + 1}번째 페이지</Text>
               </View>
-            ))}
-            {!current.photos.length && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={pickPhotos}
-                style={D.addPhoto}
-              >
-                <Icon name="add" />
-                <Text style={S.small}>첫 여행 사진을 추가해 보세요</Text>
-              </Pressable>
-            )}
-            <Text style={S.empty}>소중한 순간을 천천히 기록해요.</Text>
-          </ScrollView>
-          <SafeAreaView edges={['bottom']} style={D.toolbar}>
-            <Tool label="사진 추가" icon="image-outline" onPress={pickPhotos} />
-            <Tool
-              label={`${current.size}px`}
-              text="Aa"
-              onPress={() =>
-                updateDay({ size: current.size >= 19 ? 13 : current.size + 2 })
-              }
-            />
-            <Tool
-              label="글자색"
-              text="●"
-              active={current.color}
-              onPress={() => updateDay({ color: !current.color })}
-            />
-            <Tool
-              label="굵게"
-              text="B"
-              active={current.bold}
-              onPress={() => updateDay({ bold: !current.bold })}
-            />
-            <Tool
-              label="형광펜"
-              text="▰"
-              active={current.highlight}
-              onPress={() => updateDay({ highlight: !current.highlight })}
-            />
-          </SafeAreaView>
+              <TextInput
+                accessibilityLabel="일기 제목"
+                placeholder="제목을 입력하세요"
+                value={current.title}
+                onChangeText={(title) => updateDay({ title })}
+                style={S.noteTitle}
+              />
+              {error ? <Text style={{ color: C.red }}>{error}</Text> : null}
+            </View>
+            <View
+              style={{
+                flex: 1,
+                minHeight: 0,
+                width: '100%',
+                alignSelf: 'center',
+              }}
+            >
+              <DiaryEditor
+                key={`${draft.id || 'draft'}-${day}`}
+                day={current}
+                onChange={(blocks) =>
+                  updateDay({
+                    blocks,
+                    body: documentBody(blocks),
+                    photos: blocks
+                      .filter((block) => block.type === 'photo')
+                      .map((block) => block.photo),
+                  })
+                }
+                onAddPhoto={pickPhotos}
+                onPhoto={setPhotoMenu}
+              />
+            </View>
+          </View>
         </KeyboardAvoidingView>
         {photoMenu !== null && (
           <Sheet title="사진 관리" onClose={() => setPhotoMenu(null)}>
@@ -456,6 +404,11 @@ export function CreateScreen() {
               onPress={() => {
                 updateDay({
                   photos: current.photos.filter((_, i) => i !== photoMenu),
+                  blocks: current.blocks?.filter(
+                    (block) =>
+                      block.type !== 'photo' ||
+                      block.photo !== current.photos[photoMenu],
+                  ),
                 });
                 setPhotoMenu(null);
               }}
@@ -611,38 +564,6 @@ function Progress({ step }: { step: number }) {
     </View>
   );
 }
-function Tool({
-  label,
-  icon,
-  text,
-  onPress,
-  active = false,
-}: {
-  label: string;
-  icon?: 'image-outline';
-  text?: string;
-  onPress: () => void;
-  active?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={[D.tool, active && { backgroundColor: '#E4F3F4' }]}
-    >
-      {icon ? (
-        <Icon name={icon} />
-      ) : (
-        <Text style={{ fontSize: 20, color: C.navy, fontWeight: '600' }}>
-          {text}
-        </Text>
-      )}
-      <Text style={[S.small, { fontSize: 9 }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 export function DetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, dispatch, loadPost } = useLounge();
@@ -690,13 +611,18 @@ export function DetailScreen() {
       <Header
         title="여행일기"
         right={
-          post.owner === 'me' ? (
-            <Tap label="내 일기 메뉴" onPress={() => setMenu(true)}>
-              <Icon name="ellipsis-horizontal" />
+          <View style={S.row}>
+            <Tap label="홈으로" onPress={() => router.dismissTo('/home')}>
+              <Icon name="home-outline" />
             </Tap>
-          ) : (
-            <CopyPostLink id={post.id} visibility={post.visibility} />
-          )
+            {post.owner === 'me' ? (
+              <Tap label="내 일기 메뉴" onPress={() => setMenu(true)}>
+                <Icon name="ellipsis-horizontal" />
+              </Tap>
+            ) : (
+              <CopyPostLink id={post.id} visibility={post.visibility} />
+            )}
+          </View>
         }
       />
       <Days count={post.days.length} day={day} onChange={setDay} />
@@ -939,44 +865,6 @@ const D = StyleSheet.create({
     backgroundColor: 'white',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-  },
-  toolbar: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    backgroundColor: 'white',
-    paddingTop: 10,
-    paddingHorizontal: 10,
-    borderTopWidth: 1,
-    borderColor: C.line,
-  },
-  tool: {
-    minWidth: 48,
-    minHeight: 58,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    borderRadius: 9,
-  },
-  photoMenu: {
-    position: 'absolute',
-    right: 10,
-    top: 10,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'white',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addPhoto: {
-    minHeight: 100,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#C4DFE4',
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
   },
   photoGrid: {
     flexDirection: 'row',

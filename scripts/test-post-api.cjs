@@ -11,6 +11,7 @@ function adapter(request,fetchResponse=fetch){
   const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   vm.runInNewContext(code,{module,exports:module.exports,require:name=>{
    if(name==='react-native')return {Platform:{OS:'web'}};
+   if(name.includes('diary-document'))return load('src/features/diary/diary-document.ts');
    if(name.includes('post-model'))return load('src/features/diary/post-model.ts');
    if(name==='@/features/auth/session')return {apiRequest:request};
    throw Error('Unexpected import: '+name);
@@ -70,4 +71,44 @@ test('explicit location removal does not restore uploaded EXIF',async()=>{
  api.rememberUpload({uri:'blob:clear',file:new Blob(['photo'])});
  await api.savePost({id:'',city:'진주',startDate:'2026-10-19',endDate:'2026-10-19',visibility:'전체공개',days:[{title:'여행',body:'기록',photos:['blob:clear'],photoDetails:{'blob:clear':{place:'',time:'',locationSource:'manual'}}}]},'owner');
  const photo=payload.days[0].photos[0];assert.equal(photo.latitude,null);assert.equal(photo.longitude,null);assert.equal(photo.address,null);
+});
+
+
+test('rich text and interleaved photos survive upload and readback',async()=>{
+ const api=adapter(async path=>path==='/posts/images'?{imageUrl:'https://example.com/rich.jpg'}:{id:43});
+ api.rememberUpload({uri:'blob:rich',file:new Blob(['photo']),fileName:'photo.jpg'});
+ const blocks=[{type:'text',runs:[{text:'앞 ',size:16},{text:'강조',bold:true,color:'#e24d4d',size:24,highlight:'#fff6c9'}]},{type:'photo',photo:'blob:rich'},{type:'text',runs:[{text:'사진 아래 이야기',size:16}]}];
+ const saved=await api.savePost({id:'',city:'진주',startDate:'2026-11-01',endDate:'2026-11-01',visibility:'전체공개',days:[{title:'여행',body:'앞 강조\n사진 아래 이야기',photos:['blob:rich'],blocks}]},'owner');
+ const read=saved.days[0].blocks;
+ assert.equal(read[0].runs[0].bold,undefined);
+ assert.equal(read[0].runs[1].bold,true);
+ assert.equal(read[0].runs[1].color,'#e24d4d');
+ assert.equal(read[0].runs[1].size,24);
+ assert.equal(read[1].photo,'https://example.com/rich.jpg');
+ assert.equal(read[2].runs[0].text,'사진 아래 이야기');
+ await api.savePost(saved,'owner');
+});
+
+test('feed requests the current account scope and page and maps preview cards',async()=>{
+ const calls=[];
+ const api=adapter(async path=>{calls.push(path);return {total:23,items:[{
+  id:42,user_id:'owner',title:'저장된 일기',start_date:'2026-11-01',end_date:'2026-11-02',visibility:'PRIVATE',
+  preview_images:['https://example.com/first.jpg','https://example.com/second.jpg'],
+  author:{nickname:'민섭'},mates:[{id:'mate'}],likeCount:7,likedByMe:true,
+ }]}});
+ const mine=await api.getPosts('ME',1,'owner');
+ assert.equal(calls[0],'/posts?scope=ME&sort=LATEST&page=1&limit=20');
+ assert.equal(mine.total,23);assert.equal(mine.posts[0].owner,'me');
+ assert.equal(mine.posts[0].title,'저장된 일기');assert.equal(mine.posts[0].author,'민섭');
+ assert.equal(mine.posts[0].days[0].photos[1],'https://example.com/second.jpg');
+ assert.equal(mine.posts[0].likes,7);assert.equal(mine.posts[0].liked,true);
+ await api.getPosts('ALL',2,'another-user');
+ assert.equal(calls[1],'/posts?scope=ALL&sort=LATEST&page=2&limit=20');
+ const empty=adapter(async()=>({items:[],total:0}));
+ assert.equal((await empty.getPosts('ME',1,'owner')).posts.length,0);
+});
+
+test('feed errors are surfaced instead of treating a failed request as an empty list',async()=>{
+ const api=adapter(async()=>{throw Error('list_feed missing')});
+ await assert.rejects(api.getPosts('ME',1,'owner'),/list_feed missing/);
 });

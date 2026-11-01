@@ -1,3 +1,4 @@
+import type { DiaryBlock } from '../diary/diary-document';
 import {
   createContext,
   useContext,
@@ -28,6 +29,7 @@ export const photos: ImageSource[] = [
   require('@/assets/images/home/busan-3.png'),
 ];
 export type PhotoDetails = {
+  previewUrl?: string;
   place: string;
   time: string;
   takenAt?: string;
@@ -39,6 +41,7 @@ export type PhotoDetails = {
   locationStatus?: string;
 };
 export type Day = {
+  blocks?: DiaryBlock[];
   title: string;
   body: string;
   date?: string;
@@ -272,7 +275,15 @@ export function loungeReducer(s: LoungeState, a: Action): LoungeState {
         deleted: null,
       };
     case 'server-posts':
-      return { ...s, posts: a.posts };
+      return {
+        ...s,
+        posts: [
+          ...s.posts,
+          ...a.posts.filter(
+            (post) => !s.posts.some((cached) => cached.id === post.id),
+          ),
+        ],
+      };
     case 'saved':
       return {
         ...s,

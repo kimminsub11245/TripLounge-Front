@@ -1,3 +1,4 @@
+import { dayBlocks } from '../diary-document';
 import DiaryMap from '../../lounge/DiaryMap';
 import { dayMapPoints } from '../../maps/naver-map';
 import { Image } from 'expo-image';
@@ -70,41 +71,47 @@ export function DiaryContent({
         <Avatar name={author} />
         <Text style={S.small}>{author} · 여행 기록</Text>
       </View>
-      {day.photos.map((photo, index) => (
-        <View key={`${photo}-${index}`} style={{ marginBottom: 18 }}>
-          <Image
-            source={photoSource(photo)}
-            style={S.photo}
-            contentFit="cover"
-            accessibilityLabel={
-              day.photoDetails?.[photo]?.place || `${index + 1}번째 여행 사진`
-            }
-          />
-          <Text style={[S.small, { marginTop: 8 }]}>
-            {[
-              day.photoDetails?.[photo]?.time,
-              day.photoDetails?.[photo]?.address ||
-                day.photoDetails?.[photo]?.place ||
-                `${post.city}에서 남긴 순간`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        </View>
-      ))}
-      <Text
-        style={[
-          S.noteBody,
-          {
-            fontSize: day.size,
-            fontWeight: day.bold ? '700' : '400',
-            color: day.color ? C.navy : undefined,
-            backgroundColor: day.highlight ? '#FFF6C9' : undefined,
-          },
-        ]}
-      >
-        {day.body}
-      </Text>
+      {dayBlocks(day).map((block, index) => {
+        if (block.type === 'text')
+          return (
+            <Text key={index} style={[S.noteBody, { marginBottom: 12 }]}>
+              {block.runs.map((run, runIndex) => (
+                <Text
+                  key={runIndex}
+                  style={{
+                    fontSize: run.size || 16,
+                    lineHeight: (run.size || 16) * 1.8,
+                    fontWeight: run.bold ? '700' : '400',
+                    color: run.color || C.ink,
+                    backgroundColor: run.highlight || 'transparent',
+                  }}
+                >
+                  {run.text}
+                </Text>
+              ))}
+            </Text>
+          );
+        const photo = block.photo;
+        const info = day.photoDetails?.[photo];
+        return (
+          <View key={index} style={{ marginBottom: 18 }}>
+            <Image
+              source={photoSource(photo)}
+              style={S.photo}
+              contentFit="cover"
+              accessibilityLabel={info?.place || '여행 사진'}
+            />
+            <Text style={[S.small, { marginTop: 8 }]}>
+              {[
+                info?.time,
+                info?.address || info?.place || `${post.city}에서 남긴 순간`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          </View>
+        );
+      })}
       {points.length > 0 && (
         <View style={{ marginTop: 24 }}>
           <Text style={S.label}>이날의 사진 위치</Text>

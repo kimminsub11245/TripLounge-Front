@@ -1,3 +1,4 @@
+import { dayBlocks } from '../diary/diary-document';
 import { Platform } from 'react-native';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { apiRequest } from '@/features/auth/session';
@@ -46,6 +47,70 @@ export function uploadPostPhoto(uri: string): Promise<UploadedPhoto> {
   uploadingPhotos.set(uri, upload);
   return upload;
 }
+type FeedPost = {
+  id: number;
+  user_id: string;
+  title: string | null;
+  start_date: string;
+  end_date: string;
+  visibility: string;
+  image_url?: string | null;
+  preview_images?: string[];
+  author?: { nickname: string } | null;
+  mates?: { id: string }[];
+  like_count?: number;
+  likeCount?: number;
+  liked?: boolean;
+  likedByMe?: boolean;
+};
+export async function getPosts(
+  scope: 'ALL' | 'ME',
+  page: number,
+  userId: string,
+) {
+  const feed = await apiRequest<{ items: FeedPost[]; total: number }>(
+    `/posts?scope=${scope}&sort=LATEST&page=${page}&limit=20`,
+  );
+  const posts = feed.items.map((item) => {
+    const pictures = item.preview_images?.length
+      ? item.preview_images
+      : item.image_url
+        ? [item.image_url]
+        : [];
+    const post = readPost(
+      {
+        id: item.id,
+        user_id: item.user_id,
+        start_date: item.start_date,
+        end_date: item.end_date,
+        visibility: item.visibility,
+        post_members: (item.mates || []).map((mate) => ({ user_id: mate.id })),
+        post_days: [
+          {
+            id: 0,
+            day_number: 1,
+            date: item.start_date,
+            title: item.title || '여행일기',
+            content: '',
+            post_photos: pictures.map((image_url, order_index) => ({
+              image_url,
+              order_index,
+            })),
+          },
+        ],
+      },
+      userId,
+    );
+    return {
+      ...post,
+      author: item.author?.nickname || post.author,
+      likes: item.likeCount ?? item.like_count ?? 0,
+      liked: item.likedByMe ?? item.liked ?? false,
+    };
+  });
+  return { posts, total: feed.total };
+}
+
 export async function getPost(id: string, userId: string) {
   return readPost(await apiRequest<StoredPost>(`/posts/${id}`), userId);
 }
@@ -57,7 +122,15 @@ export async function savePost(draft: Post, userId: string) {
   for (const [index, day] of draft.days.entries()) {
     if (!day.title.trim() || !day.body.trim())
       throw new Error(`${index + 1}일차의 제목과 내용을 입력해 주세요.`);
-    const photos = [];
+    const photos: {
+      imageUrl: string;
+      takenAt?: string;
+      placeName?: string;
+      address: string | null;
+      latitude: number | null;
+      longitude: number | null;
+      orderIndex: number;
+    }[] = [];
     for (const [orderIndex, ref] of day.photos.entries()) {
       if (typeof ref !== 'string')
         throw new Error('예시 사진 대신 사진첩에서 사진을 선택해 주세요.');
@@ -104,6 +177,15 @@ export async function savePost(draft: Post, userId: string) {
       title: day.title,
       content: JSON.stringify({
         format: 'triplounge',
+        version: 2,
+        blocks: dayBlocks(day).map((block) =>
+          block.type === 'photo'
+            ? {
+                ...block,
+                photo: photos[day.photos.indexOf(block.photo)]?.imageUrl,
+              }
+            : block,
+        ),
         body: day.body,
         city: draft.city,
         bold: day.bold,

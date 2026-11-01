@@ -1,3 +1,4 @@
+import type { DiaryBlock } from './diary-document';
 import type { Day, Post, PhotoDetails } from '../lounge/store';
 
 export const visibility = {
@@ -57,6 +58,7 @@ export function readPost(post: StoredPost, userId: string): Post {
           return photo.image_url;
         });
       let body = day.content;
+      let blocks: DiaryBlock[] | undefined;
       let format = {
         bold: false,
         color: false,
@@ -71,11 +73,14 @@ export function readPost(post: StoredPost, userId: string): Post {
           typeof content.body === 'string'
         ) {
           body = content.body;
+          if (content.version === 2 && Array.isArray(content.blocks))
+            blocks = content.blocks;
           format = { ...format, ...content };
         }
       } catch {}
       return {
         ...format,
+        blocks,
         title: day.title,
         body,
         date: day.date,

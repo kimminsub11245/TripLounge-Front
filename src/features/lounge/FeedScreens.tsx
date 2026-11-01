@@ -1,7 +1,10 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { useSession } from '../auth/session';
+import { getPosts } from './post-api';
 import {
+  ActivityIndicator,
   FlatList,
   Pressable,
   StyleSheet,
@@ -48,11 +51,17 @@ export function TravelCard({
     >
       {compact ? (
         <>
-          <Image
-            source={photoSource(pictures[0] ?? 0)}
-            contentFit="cover"
-            style={F.thumb}
-          />
+          {pictures.length ? (
+            <Image
+              source={photoSource(pictures[0])}
+              contentFit="cover"
+              style={F.thumb}
+            />
+          ) : (
+            <View style={[F.thumb, F.noPhoto]}>
+              <Icon name="image-outline" color={C.muted} />
+            </View>
+          )}
           <View style={{ flex: 1, gap: 5 }}>
             <Text style={F.cardTitle} numberOfLines={2}>
               {post.title}
@@ -66,7 +75,12 @@ export function TravelCard({
         </>
       ) : (
         <>
-          {collage ? (
+          {!pictures.length ? (
+            <View style={[F.collage, F.noPhoto]}>
+              <Icon name="image-outline" color={C.muted} />
+              <Text style={S.small}>사진 없이 남긴 여행일기</Text>
+            </View>
+          ) : collage ? (
             <View style={F.collage}>
               <Image
                 source={photoSource(pictures[0] ?? 0)}
@@ -156,8 +170,93 @@ function Feed({ mine = false }: { mine?: boolean }) {
   const [compact, setCompact] = useState(false);
   const [sort, setSort] = useState('recent');
   const [sorting, setSorting] = useState(false);
-  const items = state.posts
-    .filter((p) => !mine || p.owner === 'me')
+  const session = useSession();
+  const userId = session?.user.id;
+  const [feed, setFeed] = useState({
+    userId: '',
+    posts: [] as Post[],
+    total: 0,
+    page: 0,
+    loading: false,
+    error: '',
+  });
+  const request = useRef(0);
+  const pending = useRef(false);
+  const loadPage = useCallback(
+    async (page: number, append = false) => {
+      if (!userId || (append && pending.current)) return;
+      const ticket = ++request.current;
+      pending.current = true;
+      setFeed((previous) => ({
+        ...previous,
+        userId,
+        posts: previous.userId === userId ? previous.posts : [],
+        total: previous.userId === userId ? previous.total : 0,
+        page: previous.userId === userId ? previous.page : 0,
+        loading: true,
+        error: '',
+      }));
+      try {
+        const next = await getPosts(mine ? 'ME' : 'ALL', page, userId);
+        if (ticket !== request.current) return;
+        setFeed((previous) => ({
+          userId,
+          total: next.total,
+          page,
+          loading: false,
+          error: '',
+          posts: append
+            ? [
+                ...previous.posts,
+                ...next.posts.filter(
+                  (post) =>
+                    !previous.posts.some((cached) => cached.id === post.id),
+                ),
+              ]
+            : next.posts,
+        }));
+        dispatch({ type: 'server-posts', posts: next.posts });
+      } catch (error) {
+        if (ticket !== request.current) return;
+        setFeed((previous) => ({
+          ...previous,
+          loading: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : '일기 목록을 불러오지 못했어요.',
+        }));
+      } finally {
+        if (ticket === request.current) pending.current = false;
+      }
+    },
+    [dispatch, mine, userId],
+  );
+  useFocusEffect(
+    useCallback(() => {
+      if (userId) void loadPage(1);
+      else
+        setFeed({
+          userId: '',
+          posts: [],
+          total: 0,
+          page: 0,
+          loading: false,
+          error: '',
+        });
+      return () => {
+        request.current++;
+        pending.current = false;
+      };
+    }, [loadPage, userId]),
+  );
+  const available =
+    feed.userId !== userId
+      ? []
+      : feed.page > 0
+        ? feed.posts
+        : state.posts.filter((post) => !mine || post.owner === 'me');
+  const items = (userId ? available : [])
     .slice()
     .sort((a, b) =>
       sort === 'oldest'
@@ -169,6 +268,13 @@ function Feed({ mine = false }: { mine?: boolean }) {
       <Header />
       <FlatList
         data={items}
+        refreshing={feed.loading && items.length > 0}
+        onRefresh={() => void loadPage(1)}
+        onEndReached={() => {
+          if (!feed.loading && !feed.error && items.length < feed.total)
+            void loadPage(feed.page + 1, true);
+        }}
+        onEndReachedThreshold={0.4}
         keyExtractor={(p) => p.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={F.feed}
@@ -187,10 +293,24 @@ function Feed({ mine = false }: { mine?: boolean }) {
                 />
               </View>
             ) : null}
+            {feed.error ? (
+              <View style={S.card}>
+                <Text accessibilityRole="alert" style={{ color: C.red }}>
+                  {feed.error}
+                </Text>
+                <Button
+                  secondary
+                  label="일기 목록 다시 불러오기"
+                  onPress={() => void loadPage(1)}
+                />
+              </View>
+            ) : null}
             <Heading
-              title={mine ? '열어본 여행일기' : '여행 이야기'}
+              title={mine ? '내 여행일기' : '여행 이야기'}
               sub={
-                '이번에 작성하거나 열어본 일기예요. 전체 목록은 준비 중이에요.'
+                mine
+                  ? '내가 기록한 여행을 다시 만나보세요.'
+                  : '여행자들이 남긴 이야기를 만나보세요.'
               }
             />
             <SearchBar mine={mine} />
@@ -265,16 +385,40 @@ function Feed({ mine = false }: { mine?: boolean }) {
           </>
         }
         ListEmptyComponent={
-          <View style={S.card}>
-            <Text style={S.empty}>이번에 열어본 일기가 없어요.</Text>
-            <Button
-              label="첫 여행일기 쓰기"
-              onPress={() => router.push('/diary/create')}
-            />
-          </View>
+          feed.loading ? (
+            <ActivityIndicator style={{ padding: 24 }} color={C.navy} />
+          ) : !feed.error ? (
+            <View style={S.card}>
+              <Text style={S.empty}>
+                {!userId
+                  ? '로그인 후 여행일기를 확인해 주세요.'
+                  : mine
+                    ? '아직 작성한 일기가 없어요.'
+                    : '아직 표시할 여행일기가 없어요.'}
+              </Text>
+              <Button
+                label={userId ? '여행일기 쓰기' : '로그인하기'}
+                onPress={() => router.push(userId ? '/diary/create' : '/login')}
+              />
+            </View>
+          ) : null
         }
         ListFooterComponent={
-          <Text style={S.empty}>작은 순간이 모여, 오래 남을 여행이 돼요.</Text>
+          <View>
+            {feed.loading && items.length > 0 ? (
+              <ActivityIndicator color={C.navy} />
+            ) : null}
+            {!feed.loading && !feed.error && items.length < feed.total ? (
+              <Button
+                secondary
+                label="일기 더 보기"
+                onPress={() => void loadPage(feed.page + 1, true)}
+              />
+            ) : null}
+            <Text style={S.empty}>
+              작은 순간이 모여, 오래 남을 여행이 돼요.
+            </Text>
+          </View>
         }
         keyboardShouldPersistTaps="handled"
       />
@@ -442,6 +586,13 @@ const F = StyleSheet.create({
     backgroundColor: 'white',
     borderRadius: 18,
     marginBottom: 10,
+  },
+  noPhoto: {
+    backgroundColor: '#EDF5F7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 12,
   },
   thumb: { width: 76, height: 80, borderRadius: 12 },
   segment: {
