@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/safe-area';
 import { Text } from 'react-native';
 import DiaryMap from './DiaryMap';
 import { dayMapPoints } from '../maps/naver-map';

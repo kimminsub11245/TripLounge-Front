@@ -6,12 +6,19 @@ import {
   TabTrigger,
   type TabTriggerSlotProps,
 } from 'expo-router/ui';
-import { type ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type ComponentProps, type Ref } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ViewInstance,
+} from 'react-native';
+import { SafeAreaView } from '@/components/safe-area';
 import { TripTheme } from '@/constants/triplounge';
 
-type TabButtonProps = TabTriggerSlotProps & {
+type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> & {
+  ref?: Ref<ViewInstance>;
   label: string;
   icon: ComponentProps<typeof Ionicons>['name'];
   create?: boolean;
@@ -53,35 +60,35 @@ function TabButton({
   );
 }
 export default function TripTabs() {
-  const insets = useSafeAreaInsets();
   return (
     <Tabs style={styles.container}>
       <TabSlot style={{ flex: 1 }} />
-      <TabList
-        style={[
-          styles.bar,
-          {
-            paddingBottom: Math.max(insets.bottom, 10),
-            paddingLeft: insets.left,
-            paddingRight: insets.right,
-          },
-        ]}
-      >
-        <TabTrigger name="home" href="/home" asChild>
-          <TabButton label="홈" icon="home-outline" />
-        </TabTrigger>
-        <TabTrigger name="diaries" href="/diaries" asChild>
-          <TabButton label="일기 목록" icon="book-outline" />
-        </TabTrigger>
-        <TabTrigger name="record" href="/record" asChild>
-          <TabButton label="기록" icon="add" create />
-        </TabTrigger>
-        <TabTrigger name="mates" href="/mates" asChild>
-          <TabButton label="메이트" icon="people-outline" />
-        </TabTrigger>
-        <TabTrigger name="settings" href="/settings" asChild>
-          <TabButton label="설정" icon="settings-outline" />
-        </TabTrigger>
+      <TabList asChild>
+        <SafeAreaView
+          edges={{
+            top: 'off',
+            bottom: 'maximum',
+            left: 'additive',
+            right: 'additive',
+          }}
+          style={styles.bar}
+        >
+          <TabTrigger name="home" href="/home" asChild>
+            <TabButton label="홈" icon="home-outline" />
+          </TabTrigger>
+          <TabTrigger name="diaries" href="/diaries" asChild>
+            <TabButton label="일기 목록" icon="book-outline" />
+          </TabTrigger>
+          <TabTrigger name="record" href="/record" asChild>
+            <TabButton label="기록" icon="add" create />
+          </TabTrigger>
+          <TabTrigger name="mates" href="/mates" asChild>
+            <TabButton label="메이트" icon="people-outline" />
+          </TabTrigger>
+          <TabTrigger name="settings" href="/settings" asChild>
+            <TabButton label="설정" icon="settings-outline" />
+          </TabTrigger>
+        </SafeAreaView>
       </TabList>
     </Tabs>
   );
@@ -94,6 +101,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: TripTheme.border,
     paddingTop: 7,
+    paddingBottom: 10,
   },
   button: {
     flex: 1,

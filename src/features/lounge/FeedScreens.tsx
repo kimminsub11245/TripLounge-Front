@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/safe-area';
 import { photoSource, useLounge, type Post } from './store';
 import {
   Avatar,
@@ -401,7 +401,7 @@ function Feed({ mine = false }: { mine?: boolean }) {
                 onPress={() => router.push(userId ? '/diary/create' : '/login')}
               />
             </View>
-          ) : null
+          ) : undefined
         }
         ListFooterComponent={
           <View>

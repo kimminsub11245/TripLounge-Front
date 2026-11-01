@@ -9,7 +9,7 @@ export default function DiaryEditor({
   onAddPhoto,
   onPhoto,
 }: DiaryEditorProps) {
-  const frame = useRef<WebView>(null);
+  const frame = useRef<WebView<unknown>>(null);
   const [html] = useState(() => editorHtml(day));
   const sync = useCallback(
     () =>
@@ -22,7 +22,7 @@ export default function DiaryEditor({
     sync();
   }, [sync]);
   return (
-    <WebView
+    <WebView<unknown>
       ref={frame}
       source={{ html }}
       originWhitelist={['*']}

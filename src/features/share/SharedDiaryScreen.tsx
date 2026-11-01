@@ -2,8 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ActivityIndicator,
+  ScrollView,
+  type ScrollViewInstance,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from '@/components/safe-area';
 import { getSharedPost } from './share-api';
 import type { Post } from '../lounge/store';
 import { DayTabs, DiaryContent } from '../diary/components/DiaryContent';
@@ -20,7 +26,7 @@ function SharedDiary({ id }: { id: string }) {
   const [day, setDay] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [installNotice, setInstallNotice] = useState('');
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   useEffect(() => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);

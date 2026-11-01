@@ -11,7 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/safe-area';
 import { getAuthConfig, resetSignIn, signIn, useSession } from '../session';
 
 // Temporary scenic images. Replace these sources when the final welcome artwork arrives.
@@ -59,7 +59,7 @@ export default function LoginScreen() {
     setError('');
     resetSignIn();
     try {
-      await signIn(provider);
+      if (await signIn(provider)) router.replace('/home');
     } catch (e) {
       setError(
         e instanceof Error ? e.message : '로그인 서버에 연결하지 못했어요.',
@@ -140,11 +140,9 @@ export default function LoginScreen() {
               </Text>
             ) : null}
             <Text style={styles.terms}>
-              {Platform.OS !== 'web'
-                ? '앱 로그인은 준비 중이에요. 현재 웹에서 이용할 수 있어요.'
-                : busy
-                  ? '로그인 진행 중…'
-                  : '소셜 계정으로 로그인해 여행을 기록해 보세요.'}
+              {busy
+                ? '로그인 진행 중…'
+                : '소셜 계정으로 로그인해 여행을 기록해 보세요.'}
             </Text>
             <Pressable
               onPress={() => router.replace('/home')}

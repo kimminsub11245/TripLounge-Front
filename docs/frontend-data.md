@@ -22,3 +22,13 @@
 웹 편집기의 선택 영역 서식은 브라우저 편집 명령을 사용한다. Safari에서 선택 영역과 사진 중간 삽입을 확인했으며, 실제 iOS/Android의 키보드·사진 선택은 기기 검증이 필요하다.
 
 2026-11-01 실제 연결 확인: 프론트 목록 요청은 서버까지 전달됐으나 통합 Supabase가 `public.list_feed(p_limit, p_offset, p_query, p_scope, p_sort)`를 찾지 못해 `PGRST202`를 반환했다. 백엔드는 이를 `데이터 처리에 실패했습니다`로 반환한다. 담당자의 DB 함수 설정 확인이 필요하며 프론트 작업에서 백엔드·DB는 변경하지 않았다. 실제 재로그인 후 저장 목록 표시 성공은 함수 준비 후 확인해야 한다.
+
+## SDK 58과 앱 로그인
+
+Expo SDK 58을 사용한다. 다른 컴퓨터에서 받은 뒤 `npm ci`로 잠금 파일의 버전을 설치한다. SDK 58의 Slot 자식에는 스타일 배열을 전달하지 않으며, 웹 안전 여백은 `components/safe-area.web.tsx`에서 CSS `env(safe-area-inset-*)`로 처리한다.
+
+웹 인증은 기존 `/auth/web/*` 흐름을 유지한다. 앱은 `/auth/oauth/:provider`에서 받은 PKCE 인증 쿠키를 보관하고 인증 브라우저를 연 뒤, 복귀한 코드와 쿠키를 `/auth/sessions`에 전달한다. 갱신 토큰은 SecureStore에 저장하고 `/auth/sessions/refresh`로 갱신한다. 로그아웃은 `DELETE /auth/sessions/current`를 호출한다.
+
+앱에서는 `.env.local`의 `EXPO_PUBLIC_NATIVE_BACKEND_URL`에 휴대폰에서 접속 가능한 서버 주소가 필요하다. 컴퓨터의 `localhost`는 휴대폰에서 같은 서버를 가리키지 않는다. 웹용 `EXPO_PUBLIC_BACKEND_URL`은 별도로 유지할 수 있다. 실제 `.env.local`은 Git에 올리지 않는다.
+
+Supabase Redirect URLs에는 설치 앱의 `triploungefront://auth/callback`을 등록해야 한다. 개발 중 로그인 버튼을 누르면 현재 복귀 주소를 터미널에 출력한다. Expo Go 주소는 실행 환경과 터널에 따라 달라지며, Expo 공식 문서는 OAuth 검증에 개발 빌드를 권장한다. 앱 로그인·갱신·로그아웃의 API 흐름은 모의 응답 테스트를 통과했지만 실제 기기 로그인 완료 검증은 서버 주소와 Redirect URLs 설정 후 진행해야 한다. 백엔드 소스와 DB는 변경하지 않았다.
