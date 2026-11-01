@@ -13,7 +13,7 @@
 
 ## 본문 편집과 저장
 
-`features/diary/DiaryEditor.web.tsx`는 iframe, `DiaryEditor.tsx`는 앱 WebView로 같은 `editor-html.ts` 편집기를 연다. 선택한 글자에 굵기·색·크기·형광펜을 적용하고 커서 위치에 사진을 삽입한다. 서식은 글자를 먼저 선택한 뒤 적용한다. 크기는 12~32px 슬라이더, 색상은 팔레트에서 고른다.
+`features/diary/DiaryEditor.web.tsx`는 iframe, `DiaryEditor.tsx`는 앱 WebView로 같은 `editor-html.ts` 편집기를 연다. 선택한 글자에 굵기·색·크기·형광펜을 적용하고 커서 위치에 사진을 삽입한다. 선택 영역이 없으면 커서 뒤에 새로 입력할 글자에 서식을 적용하며, 앞서 입력한 글자는 유지한다. 입력 전에 여러 서식을 조합할 수 있고, 굵게·형광펜을 끄는 것도 이후 입력부터 적용한다. 크기는 12~32px 슬라이더, 색상은 팔레트에서 고른다.
 
 `Day.blocks`는 글 문단과 사진의 순서를 담는다. 문단은 서식별 `runs`로 나누고, 사진 블록은 사진 참조를 가진다. `body`는 기존 제목/본문 검사와 검색을 위한 평문이다. 사진 위치·시간은 기존 `photoDetails`를 유지한다.
 

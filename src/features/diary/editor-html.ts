@@ -189,6 +189,7 @@ export function editorHtml(day: DiaryEditorProps['day']) {
         initial = ${initial};
       let savedRange = null,
         composing = false,
+        formatting = false,
         knownPhotos = initial.photos.slice();
       const send = (payload) => {
         const message = { source: "diary-editor", ...payload };
@@ -249,7 +250,8 @@ export function editorHtml(day: DiaryEditorProps['day']) {
         };
         function walk(node) {
           if (node.nodeType === 3) {
-            if (!node.textContent) return;
+            const text = node.textContent.replace(/\u200b/g, "");
+            if (!text) return;
             const css = getComputedStyle(node.parentElement);
             let parent = node.parentElement,
               background;
@@ -262,7 +264,7 @@ export function editorHtml(day: DiaryEditorProps['day']) {
               parent = parent.parentElement;
             }
             runs.push({
-              text: node.textContent,
+              text,
               bold: Number(css.fontWeight) >= 600 || css.fontWeight === "bold",
               color: css.color,
               highlight: background,
@@ -313,24 +315,40 @@ export function editorHtml(day: DiaryEditorProps['day']) {
           selection.addRange(savedRange);
         else {
           const range = document.createRange();
-          range.selectNodeContents(editor);
+          range.selectNodeContents(editor.lastElementChild || editor);
           range.collapse(false);
           selection.addRange(range);
         }
         return selection;
       }
       function format(command, value) {
-        if (!savedRange || savedRange.collapsed) {
-          document.getElementById("hint").style.display = "block";
-          document.getElementById("hint").textContent =
-            "먼저 서식을 바꿀 글자를 길게 누르거나 드래그해서 선택해 주세요.";
-          return;
-        }
         document.getElementById("hint").style.display = "none";
-        restore();
+        const selection = restore(), range = selection.getRangeAt(0);
+        const typing = range.collapsed;
+        if (typing) {
+          // 빈 선택 영역에도 서식을 남겨 다음 입력과 한글 조합에 이어지게 한다.
+          const marker = document.createTextNode("\u200b");
+          if (range.startContainer.nodeType === 1 &&
+              range.startContainer.childNodes.length === 1 &&
+              range.startContainer.firstChild.nodeName === "BR")
+            range.startContainer.replaceChildren(marker);
+          else range.insertNode(marker);
+          range.selectNodeContents(marker);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+        formatting = true;
         document.execCommand("styleWithCSS", false, true);
-        document.execCommand(command, false, value);
-        savedRange = getSelection().getRangeAt(0).cloneRange();
+        document.execCommand(command, false, command === "fontSize" ? "7" : value);
+        if (command === "fontSize") {
+          editor.querySelectorAll('font[size="7"],span[style*="xxx-large"]').forEach((node) => {
+            node.removeAttribute("size");
+            node.style.fontSize = value + "px";
+          });
+        }
+        if (typing) selection.collapseToEnd();
+        savedRange = selection.getRangeAt(0).cloneRange();
+        formatting = false;
         changed();
       }
       document.getElementById("bold").onclick = () => format("bold");
@@ -348,19 +366,8 @@ export function editorHtml(day: DiaryEditorProps['day']) {
       slider.oninput = () =>
         (document.getElementById("sizeValue").textContent = slider.value);
       slider.onchange = () => {
-        if (!savedRange || savedRange.collapsed) {
-          format("fontSize", "7");
-          return;
-        }
-        format("fontSize", "7");
-        editor
-          .querySelectorAll('font[size="7"],span[style*="xxx-large"]')
-          .forEach((node) => {
-            node.removeAttribute("size");
-            node.style.fontSize = slider.value + "px";
-          });
-        document.getElementById('sizeLabel').textContent = slider.value + 'px';
-        changed();
+        format("fontSize", slider.value);
+        document.getElementById("sizeLabel").textContent = slider.value + "px";
       };
       function palette(id, colors, command) {
         for (const color of colors) {
@@ -370,7 +377,7 @@ export function editorHtml(day: DiaryEditorProps['day']) {
           button.setAttribute("aria-label", color);
           button.onclick = () => {
             format(command, color);
-            if (command === 'foreColor' && savedRange && !savedRange.collapsed)
+            if (command === 'foreColor')
               document.getElementById('colorIcon').style.color = color;
           };
           document.getElementById(id).append(button);
@@ -399,12 +406,26 @@ export function editorHtml(day: DiaryEditorProps['day']) {
         send({ type: "add-photo" });
       }
       document.getElementById("photo").onclick = addPhoto;
-      editor.oninput = changed;
-      editor.oncompositionstart = () => (composing = true);
-      editor.oncompositionend = () => {
-        composing = false;
+      function inputChanged() {
+        if (composing || formatting) return;
+        const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          let index;
+          while ((index = node.data.indexOf("\u200b")) !== -1)
+            node.deleteData(index, 1);
+        }
+        const selection = getSelection();
+        if (selection.rangeCount && editor.contains(selection.anchorNode))
+          savedRange = selection.getRangeAt(0).cloneRange();
         changed();
-      };
+      }
+      editor.oninput = inputChanged;
+      editor.addEventListener("compositionstart", () => (composing = true));
+      editor.addEventListener("compositionend", () => {
+        composing = false;
+        inputChanged();
+      });
       editor.onpaste = (event) => {
         event.preventDefault();
         document.execCommand(
