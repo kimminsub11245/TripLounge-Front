@@ -6,16 +6,16 @@ import {
   useEffect,
   useState,
   useCallback,
+  useRef,
   type ReactNode,
 } from 'react';
 import type { ImageSource } from 'expo-image';
 import { photoUri } from './photo-uri';
 import { getPost } from './post-api';
-import {
-  useSession,
-  restoreSession,
-  apiRequest,
-} from '@/features/auth/session';
+import { getProfile } from './profile-api';
+import { getFriends } from './friend-api';
+import { getNotifications } from './notification-api';
+import { useSession, restoreSession } from '@/features/auth/session';
 export function photoSource(ref: number | string): ImageSource {
   return typeof ref === 'number' ? photos[ref] : { uri: photoUri(ref) };
 }
@@ -59,6 +59,7 @@ export type Post = {
   memberIds?: string[];
   owner: string;
   author: string;
+  authorAvatarUrl?: string | null;
   title: string;
   city: string;
   start: number;
@@ -68,16 +69,25 @@ export type Post = {
   visibility: string;
   likes: number;
   liked: boolean;
+  commentCount?: number;
   comments: { name: string; text: string }[];
 };
+export type Mate = {
+  id?: string;
+  name: string;
+  avatarUrl?: string | null;
+};
 export type Request = {
+  avatarUrl?: string | null;
   name: string;
   code: string;
   status: 'pending' | 'accepted' | 'declined' | 'cancelled';
 };
 export type Notice = {
+  avatarUrl?: string | null;
   id: string;
-  type: 'comment' | 'request' | 'accepted';
+  type: 'comment' | 'request' | 'accepted' | 'like';
+  createdAt?: string;
   name: string;
   text: string;
   postId?: string;
@@ -117,7 +127,9 @@ export const makeDraft = (): Post => ({
   city: '진주',
   start: 6,
   end: 8,
-  days: [0, 1, 2].map(() => day('', '', 0)).map((d) => ({ ...d, photos: [] })),
+  days: [0, 1, 2]
+    .map(() => day('', '', 0))
+    .map((d) => ({ ...d, photos: [] })),
   mates: [],
   visibility: '전체공개',
   likes: 0,
@@ -125,6 +137,7 @@ export const makeDraft = (): Post => ({
   comments: [],
 });
 export const initialState = {
+  avatarUrl: null as string | null,
   name: '민섭',
   bio: '나만의 속도로 여행하는 사람',
   posts: [
@@ -193,8 +206,12 @@ export const initialState = {
       comments: [],
     },
   ] as Post[],
-  friends: ['세민', '윤석', '찬민', '은채'],
-  received: [{ name: '은서', code: 'EUNS26', status: 'pending' }] as Request[],
+  friends: ['세민', '윤석', '찬민', '은채'].map((name): Mate => ({
+    name,
+  })),
+  received: [
+    { name: '은서', code: 'EUNS26', status: 'pending' },
+  ] as Request[],
   sent: [] as Request[],
   notices: [
     {
@@ -222,11 +239,23 @@ export type LoungeState = typeof initialState;
 export type Action =
   | { type: 'reset-account' }
   | { type: 'loaded'; post: Post }
+  | { type: 'friends'; friends: Mate[] }
+  | { type: 'notices'; notices: Notice[]; append?: boolean }
   | { type: 'removed'; id: string }
-  | { type: 'photo-location'; day: number; photo: string; info: PhotoDetails }
+  | {
+      type: 'photo-location';
+      day: number;
+      photo: string;
+      info: PhotoDetails;
+    }
   | { type: 'server-posts'; posts: Post[] }
   | { type: 'saved'; post: Post }
-  | { type: 'profile'; name: string; bio: string }
+  | {
+      type: 'profile';
+      name: string;
+      bio: string;
+      avatarUrl?: string | null;
+    }
   | { type: 'like'; id: string }
   | { type: 'delete'; id: string }
   | { type: 'restore' }
@@ -251,17 +280,33 @@ export type Action =
   | { type: 'toggle-notification'; index: number };
 export function loungeReducer(s: LoungeState, a: Action): LoungeState {
   switch (a.type) {
+    case 'friends':
+      return { ...s, friends: a.friends };
     case 'reset-account':
       return {
         ...s,
         posts: [],
         draft: makeDraft(),
         name: '여행자',
+        avatarUrl: null,
+        bio: '',
         friends: [],
         notices: [],
         received: [],
         sent: [],
         deleted: null,
+      };
+    case 'notices':
+      return {
+        ...s,
+        notices: a.append
+          ? [
+              ...s.notices,
+              ...a.notices.filter(
+                (n) => !s.notices.some((p) => p.id === n.id),
+              ),
+            ]
+          : a.notices,
       };
     case 'loaded':
       return {
@@ -291,20 +336,33 @@ export function loungeReducer(s: LoungeState, a: Action): LoungeState {
         draft: makeDraft(),
       };
     case 'profile':
-      return { ...s, name: a.name, bio: a.bio };
+      return {
+        ...s,
+        name: a.name,
+        bio: a.bio,
+        avatarUrl: a.avatarUrl === undefined ? s.avatarUrl : a.avatarUrl,
+      };
     case 'like':
       return {
         ...s,
         posts: s.posts.map((p) =>
           p.id === a.id
-            ? { ...p, liked: !p.liked, likes: p.likes + (p.liked ? -1 : 1) }
+            ? {
+                ...p,
+                liked: !p.liked,
+                likes: p.likes + (p.liked ? -1 : 1),
+              }
             : p,
         ),
       };
     case 'delete': {
       const p = s.posts.find((p) => p.id === a.id && p.owner === 'me');
       return p
-        ? { ...s, deleted: p, posts: s.posts.filter((x) => x.id !== p.id) }
+        ? {
+            ...s,
+            deleted: p,
+            posts: s.posts.filter((x) => x.id !== p.id),
+          }
         : s;
     }
     case 'restore':
@@ -352,7 +410,7 @@ export function loungeReducer(s: LoungeState, a: Action): LoungeState {
         ),
       };
     case 'send':
-      return s.friends.includes('세준') ||
+      return s.friends.some((friend) => friend.name === '세준') ||
         s.sent.some((r) => r.code === 'TRIP26' && r.status === 'pending')
         ? s
         : {
@@ -374,8 +432,12 @@ export function loungeReducer(s: LoungeState, a: Action): LoungeState {
           r.code === a.code ? { ...r, status: a.status } : r,
         ),
         friends:
-          accepted && !s.friends.includes(request.name)
-            ? [...s.friends, request.name]
+          accepted &&
+          !s.friends.some((friend) => friend.name === request.name)
+            ? [
+                ...s.friends,
+                { name: request.name, avatarUrl: request.avatarUrl },
+              ]
             : s.friends,
         notices:
           accepted && a.direction === 'sent'
@@ -384,6 +446,7 @@ export function loungeReducer(s: LoungeState, a: Action): LoungeState {
                   id: 'accepted-' + a.code,
                   type: 'accepted',
                   name: request.name,
+                  avatarUrl: request.avatarUrl,
                   text: '이제 메이트가 되었어요.',
                   read: false,
                 },
@@ -397,7 +460,10 @@ export function loungeReducer(s: LoungeState, a: Action): LoungeState {
       };
     }
     case 'remove-friend':
-      return { ...s, friends: s.friends.filter((n) => n !== a.name) };
+      return {
+        ...s,
+        friends: s.friends.filter((friend) => friend.name !== a.name),
+      };
     case 'photo-location':
       return {
         ...s,
@@ -407,7 +473,10 @@ export function loungeReducer(s: LoungeState, a: Action): LoungeState {
             i === a.day &&
             d.photos.includes(a.photo) &&
             !d.photoDetails?.[a.photo]?.locationSource
-              ? { ...d, photoDetails: { ...d.photoDetails, [a.photo]: a.info } }
+              ? {
+                  ...d,
+                  photoDetails: { ...d.photoDetails, [a.photo]: a.info },
+                }
               : d,
           ),
         },
@@ -431,6 +500,8 @@ const Context = createContext<{
   serverError: string;
   retryConnection: () => Promise<void>;
   loadPost: (id: string) => Promise<void>;
+  loadFriends: () => Promise<void>;
+  loadNotices: (page?: number) => Promise<number>;
 } | null>(null);
 export function LoungeProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(loungeReducer, {
@@ -453,6 +524,33 @@ export function LoungeProvider({ children }: { children: ReactNode }) {
       return;
     void restoreSession().catch((e) => setServerError(e.message));
   }, []);
+  const account = useRef(userId);
+  useEffect(() => {
+    account.current = userId;
+    return () => {
+      account.current = undefined;
+    };
+  }, [userId]);
+  const loadFriends = useCallback(async () => {
+    if (!userId) return;
+    const friends = await getFriends();
+    if (account.current === userId)
+      dispatch({ type: 'friends', friends });
+  }, [userId]);
+  const loadNotices = useCallback(
+    async (page = 1) => {
+      if (!userId) return 0;
+      const reply = await getNotifications(page);
+      if (account.current === userId)
+        dispatch({
+          type: 'notices',
+          notices: reply.notices,
+          append: page > 1,
+        });
+      return reply.total;
+    },
+    [userId],
+  );
   const retryConnection = useCallback(async () => {
     try {
       const restored = await restoreSession();
@@ -460,8 +558,14 @@ export function LoungeProvider({ children }: { children: ReactNode }) {
         setServerError('');
         return;
       }
-      const profile = await apiRequest<{ nickname: string }>('/auth/web/me');
-      dispatch({ type: 'profile', name: profile.nickname, bio: '' });
+      const profile = await getProfile();
+      if (account.current !== restored.user.id) return;
+      dispatch({
+        type: 'profile',
+        name: profile.nickname,
+        bio: profile.bio || '',
+        avatarUrl: profile.avatar_url,
+      });
       setServerError('');
     } catch (e) {
       setServerError(e instanceof Error ? e.message : '서버 연결 실패');
@@ -469,21 +573,26 @@ export function LoungeProvider({ children }: { children: ReactNode }) {
   }, []);
   const loadPost = useCallback(
     async (id: string) => {
-      if (!session) throw new Error('로그인 후 이용해 주세요.');
-      dispatch({ type: 'loaded', post: await getPost(id, session.user.id) });
+      if (!userId) throw new Error('로그인 후 이용해 주세요.');
+      const post = await getPost(id, userId);
+      if (account.current === userId) dispatch({ type: 'loaded', post });
     },
-    [session],
+    [userId],
   );
   useEffect(() => {
     let active = true;
     dispatch({ type: 'reset-account' });
     if (userId) {
-      apiRequest<{ nickname: string }>('/auth/web/me').then(
+      getProfile().then(
         (profile) => {
-          if (active) {
-            dispatch({ type: 'profile', name: profile.nickname, bio: '' });
-            setServerError('');
-          }
+          if (!active) return;
+          dispatch({
+            type: 'profile',
+            name: profile.nickname,
+            bio: profile.bio || '',
+            avatarUrl: profile.avatar_url,
+          });
+          setServerError('');
         },
         (e) => {
           if (active) setServerError(e.message);
@@ -496,7 +605,15 @@ export function LoungeProvider({ children }: { children: ReactNode }) {
   }, [userId]);
   return (
     <Context.Provider
-      value={{ state, dispatch, serverError, retryConnection, loadPost }}
+      value={{
+        state,
+        dispatch,
+        serverError,
+        retryConnection,
+        loadPost,
+        loadNotices,
+        loadFriends,
+      }}
     >
       {children}
     </Context.Provider>

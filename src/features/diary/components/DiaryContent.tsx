@@ -53,10 +53,12 @@ export function DiaryContent({
   post,
   day,
   author,
+  avatarUrl = post.authorAvatarUrl,
 }: {
   post: Post;
   day: Day;
   author: string;
+  avatarUrl?: string | null;
 }) {
   const points = dayMapPoints(day);
   return (
@@ -68,7 +70,7 @@ export function DiaryContent({
         {day.title || post.title}
       </Text>
       <View style={[S.row, { marginBottom: 22 }]}>
-        <Avatar name={author} />
+        <Avatar name={author} uri={avatarUrl} />
         <Text style={S.small}>{author} · 여행 기록</Text>
       </View>
       {dayBlocks(day).map((block, index) => {

@@ -56,7 +56,7 @@ type FeedPost = {
   visibility: string;
   image_url?: string | null;
   preview_images?: string[];
-  author?: { nickname: string } | null;
+  author?: { nickname: string; avatar_url?: string | null } | null;
   mates?: { id: string }[];
   like_count?: number;
   likeCount?: number;
@@ -67,9 +67,10 @@ export async function getPosts(
   scope: 'ALL' | 'ME',
   page: number,
   userId: string,
+  query = '',
 ) {
   const feed = await apiRequest<{ items: FeedPost[]; total: number }>(
-    `/posts?scope=${scope}&sort=LATEST&page=${page}&limit=20`,
+    `/posts?scope=${scope}&sort=LATEST&page=${page}&limit=20${query ? `&q=${encodeURIComponent(query)}` : ''}`,
   );
   const posts = feed.items.map((item) => {
     const pictures = item.preview_images?.length
@@ -104,6 +105,7 @@ export async function getPosts(
     return {
       ...post,
       author: item.author?.nickname || post.author,
+      authorAvatarUrl: item.author?.avatar_url,
       likes: item.likeCount ?? item.like_count ?? 0,
       liked: item.likedByMe ?? item.liked ?? false,
     };
@@ -243,3 +245,6 @@ export async function savePost(draft: Post, userId: string) {
       }
   return post;
 }
+
+export const setPostLike = (id: string, liked: boolean) =>
+  apiRequest<void>(`/posts/${id}/likes/me`, liked ? 'PUT' : 'DELETE');

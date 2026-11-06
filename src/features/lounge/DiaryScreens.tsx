@@ -9,6 +9,7 @@ import { useSession } from '@/features/auth/session';
 import {
   savePost,
   deletePost,
+  setPostLike,
   rememberUpload,
   uploadPostPhoto,
 } from './post-api';
@@ -40,7 +41,6 @@ import {
   type Post,
 } from './store';
 import {
-  Avatar,
   Button,
   C,
   Header,
@@ -63,7 +63,11 @@ export function RecordScreen() {
       />
       <View style={D.hero}>
         <Image source={photos[0]} style={D.heroLeft} contentFit="cover" />
-        <Image source={photos[4]} style={D.heroRight} contentFit="cover" />
+        <Image
+          source={photos[4]}
+          style={D.heroRight}
+          contentFit="cover"
+        />
       </View>
       <Button
         label="새 여행일기 쓰기"
@@ -77,13 +81,18 @@ export function RecordScreen() {
         secondary
         label="작성 중인 일기 이어쓰기"
         onPress={() =>
-          router.push({ pathname: '/diary/create', params: { step: 'editor' } })
+          router.push({
+            pathname: '/diary/create',
+            params: { step: 'editor' },
+          })
         }
       />
-      <Text style={S.empty}>한 장의 사진부터, 천천히 시작해도 좋아요.</Text>
+      <Text style={S.empty}>
+        한 장의 사진부터, 천천히 시작해도 좋아요.
+      </Text>
       <Text style={S.small}>
-        로그인 후 발행한 일기는 서버에 저장됩니다. 작성 중인 내용은 새로고침하면
-        사라져요.
+        로그인 후 발행한 일기는 서버에 저장됩니다. 작성 중인 내용은
+        새로고침하면 사라져요.
       </Text>
       {state.draft.days[0].title ? (
         <Text style={[S.tag, { marginTop: 15 }]}>
@@ -99,9 +108,13 @@ export function CreateScreen() {
     step: routeStep,
     day: routeDay,
     photo: routePhoto,
-  } = useLocalSearchParams<{ step?: string; day?: string; photo?: string }>();
+  } = useLocalSearchParams<{
+    step?: string;
+    day?: string;
+    photo?: string;
+  }>();
   const step = routeStep || 'dates';
-  const { state, dispatch } = useLounge();
+  const { state, dispatch, loadFriends } = useLounge();
   const draft = state.draft;
   const [selectedDay, setDay] = useState(Number(routeDay) || 0);
   const day = Math.min(selectedDay, draft.days.length - 1);
@@ -109,17 +122,27 @@ export function CreateScreen() {
   const [error, setError] = useState('');
   const [photoMenu, setPhotoMenu] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (step === 'mates')
+      void loadFriends().catch((e) => setError(e.message));
+  }, [step, loadFriends]);
   const busy = useRef(false);
   const go = (next: string) =>
     router.push({
       pathname: '/diary/create',
-      params: { step: next, day: String(day), photo: String(photoMenu ?? 0) },
+      params: {
+        step: next,
+        day: String(day),
+        photo: String(photoMenu ?? 0),
+      },
     });
   const update = (next: Post) => dispatch({ type: 'draft', draft: next });
   const updateDay = (fields: Partial<Day>) =>
     update({
       ...draft,
-      days: draft.days.map((d, i) => (i === day ? { ...d, ...fields } : d)),
+      days: draft.days.map((d, i) =>
+        i === day ? { ...d, ...fields } : d,
+      ),
     });
   const pickPhotos = async () => {
     if (busy.current) return;
@@ -127,7 +150,10 @@ export function CreateScreen() {
     try {
       const remaining = 20 - current.photos.length;
       if (remaining <= 0) {
-        Alert.alert('사진 개수', '하루에 최대 20장까지 추가할 수 있어요.');
+        Alert.alert(
+          '사진 개수',
+          '하루에 최대 20장까지 추가할 수 있어요.',
+        );
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -154,7 +180,8 @@ export function CreateScreen() {
           place: '',
           time: meta.time,
           ...meta.gps,
-          locationStatus: '사진을 업로드하고 촬영 위치를 확인하고 있어요…',
+          locationStatus:
+            '사진을 업로드하고 촬영 위치를 확인하고 있어요…',
         };
       }
       updateDay({
@@ -168,7 +195,8 @@ export function CreateScreen() {
             const photo = await uploadPostPhoto(asset.uri);
             const latitude = photo.latitude ?? meta.gps?.latitude,
               longitude = photo.longitude ?? meta.gps?.longitude;
-            const hasGps = latitude !== undefined && longitude !== undefined;
+            const hasGps =
+              latitude !== undefined && longitude !== undefined;
             dispatch({
               type: 'photo-location',
               day,
@@ -183,11 +211,14 @@ export function CreateScreen() {
                 time:
                   meta.time ||
                   (photo.takenAt
-                    ? new Date(photo.takenAt).toLocaleTimeString('ko-KR', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        hour12: false,
-                      })
+                    ? new Date(photo.takenAt).toLocaleTimeString(
+                        'ko-KR',
+                        {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: false,
+                        },
+                      )
                     : ''),
                 locationSource: 'exif',
                 locationStatus: photo.address
@@ -262,7 +293,10 @@ export function CreateScreen() {
     return (
       <Page title="여행일기">
         <Heading title="로그인이 필요해요" />
-        <Button label="로그인하기" onPress={() => router.push('/login')} />
+        <Button
+          label="로그인하기"
+          onPress={() => router.push('/login')}
+        />
       </Page>
     );
   if (step === 'success')
@@ -325,7 +359,10 @@ export function CreateScreen() {
     return <TripDates draft={draft} onNext={(next) => update(next)} />;
   if (step === 'editor')
     return (
-      <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={S.screen}>
+      <SafeAreaView
+        edges={['top', 'bottom', 'left', 'right']}
+        style={S.screen}
+      >
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -334,7 +371,9 @@ export function CreateScreen() {
             title={`${day + 1}일차 일기 작성`}
             right={
               <Tap label="다음 · 공개 범위" onPress={continueWriting}>
-                <Text style={{ color: C.navy, fontWeight: '700' }}>다음</Text>
+                <Text style={{ color: C.navy, fontWeight: '700' }}>
+                  다음
+                </Text>
               </Tap>
             }
           />
@@ -360,7 +399,9 @@ export function CreateScreen() {
                 onChangeText={(title) => updateDay({ title })}
                 style={S.noteTitle}
               />
-              {error ? <Text style={{ color: C.red }}>{error}</Text> : null}
+              {error ? (
+                <Text style={{ color: C.red }}>{error}</Text>
+              ) : null}
             </View>
             <View
               style={{
@@ -403,7 +444,9 @@ export function CreateScreen() {
               danger
               onPress={() => {
                 updateDay({
-                  photos: current.photos.filter((_, i) => i !== photoMenu),
+                  photos: current.photos.filter(
+                    (_, i) => i !== photoMenu,
+                  ),
                   blocks: current.blocks?.filter(
                     (block) =>
                       block.type !== 'photo' ||
@@ -448,32 +491,35 @@ export function CreateScreen() {
           sub="여행의 이야기를 나눌 범위를 선택해 주세요."
         />
         <View style={S.group}>
-          {['전체공개', '친구공개', '같이 여행간 메이트만 공개', '비공개'].map(
-            (v, i) => (
-              <Row
-                key={v}
-                title={v}
-                sub={
-                  [
-                    '모든 여행자에게 영감을 나눠요',
-                    '내 메이트들과 함께 나눠요',
-                    '이번 여행을 함께한 사람에게만 보여요',
-                    '나만 볼 수 있는 기록으로 남겨요',
-                  ][i]
+          {[
+            '전체공개',
+            '친구공개',
+            '같이 여행간 메이트만 공개',
+            '비공개',
+          ].map((v, i) => (
+            <Row
+              key={v}
+              title={v}
+              sub={
+                [
+                  '모든 여행자에게 영감을 나눠요',
+                  '내 메이트들과 함께 나눠요',
+                  '이번 여행을 함께한 사람에게만 보여요',
+                  '나만 볼 수 있는 기록으로 남겨요',
+                ][i]
+              }
+              onPress={() => update({ ...draft, visibility: v })}
+            >
+              <Icon
+                name={
+                  draft.visibility === v
+                    ? 'checkmark-circle'
+                    : 'ellipse-outline'
                 }
-                onPress={() => update({ ...draft, visibility: v })}
-              >
-                <Icon
-                  name={
-                    draft.visibility === v
-                      ? 'checkmark-circle'
-                      : 'ellipse-outline'
-                  }
-                  color={draft.visibility === v ? C.navy : '#C4D4D9'}
-                />
-              </Row>
-            ),
-          )}
+                color={draft.visibility === v ? C.navy : '#C4D4D9'}
+              />
+            </Row>
+          ))}
         </View>
         <View style={S.card}>
           <Text style={S.small}>발행할 일기</Text>
@@ -482,8 +528,8 @@ export function CreateScreen() {
           </Text>
           <Text style={S.small}>
             {draft.startDate} – {draft.endDate} · 사진{' '}
-            {draft.days.reduce((n, d) => n + d.photos.length, 0)}장 · 메이트{' '}
-            {draft.mates.length}명
+            {draft.days.reduce((n, d) => n + d.photos.length, 0)}장 ·
+            메이트 {draft.mates.length}명
           </Text>
         </View>
       </Page>
@@ -500,31 +546,43 @@ export function CreateScreen() {
         }
       >
         <Progress step={1} />
+        {error ? <Text style={{ color: C.red }}>{error}</Text> : null}
         <Heading
           title="누구와 함께했나요?"
           sub="소중한 여행을 함께한 메이트를 선택해요."
         />
         <View style={S.group}>
-          {state.friends.map((n) => (
+          {state.friends.map(({ id: friendId, name: n }) => (
             <Row
-              key={n}
+              key={friendId}
               title={n}
               onPress={() =>
                 update({
                   ...draft,
-                  mates: draft.mates.includes(n)
-                    ? draft.mates.filter((x) => x !== n)
-                    : [...draft.mates, n],
+                  memberIds: draft.memberIds?.includes(friendId!)
+                    ? draft.memberIds.filter((id) => id !== friendId)
+                    : [...(draft.memberIds || []), friendId!],
+                  mates: state.friends
+                    .filter((friend) =>
+                      friend.id === friendId
+                        ? !draft.memberIds?.includes(friend.id!)
+                        : draft.memberIds?.includes(friend.id!),
+                    )
+                    .map((friend) => friend.name),
                 })
               }
             >
               <Icon
                 name={
-                  draft.mates.includes(n)
+                  draft.memberIds?.includes(friendId!)
                     ? 'checkmark-circle'
                     : 'ellipse-outline'
                 }
-                color={draft.mates.includes(n) ? C.navy : '#C4D4D9'}
+                color={
+                  draft.memberIds?.includes(friendId!)
+                    ? C.navy
+                    : '#C4D4D9'
+                }
               />
             </Row>
           ))}
@@ -568,6 +626,15 @@ export function DetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, dispatch, loadPost } = useLounge();
   const [loadError, setLoadError] = useState('');
+  const liking = useRef(false);
+  const session = useSession();
+  const account = useRef(session?.user.id);
+  useEffect(() => {
+    account.current = session?.user.id;
+    return () => {
+      account.current = undefined;
+    };
+  }, [session?.user.id]);
   useEffect(() => {
     void loadPost(id).catch((e) => setLoadError(e.message));
   }, [id, loadPost]);
@@ -634,7 +701,14 @@ export function DetailScreen() {
           { width: '100%', maxWidth: 540, alignSelf: 'center' },
         ]}
       >
-        <DiaryContent post={post} day={current} author={author} />
+        <DiaryContent
+          post={post}
+          day={current}
+          author={author}
+          avatarUrl={
+            post.owner === 'me' ? state.avatarUrl : post.authorAvatarUrl
+          }
+        />
         <Row
           title="이날의 여행 경로 보기"
           onPress={() =>
@@ -659,7 +733,23 @@ export function DetailScreen() {
         >
           <Tap
             label={`좋아요 ${post.likes}`}
-            onPress={() => dispatch({ type: 'like', id: post.id })}
+            onPress={async () => {
+              if (liking.current) return;
+              liking.current = true;
+              const userId = account.current;
+              try {
+                await setPostLike(post.id, !post.liked);
+                if (account.current !== userId) return;
+                dispatch({ type: 'like', id: post.id });
+              } catch (e) {
+                Alert.alert(
+                  '좋아요 실패',
+                  e instanceof Error ? e.message : '다시 시도해 주세요.',
+                );
+              } finally {
+                liking.current = false;
+              }
+            }}
           >
             <View style={S.row}>
               <Icon
@@ -679,7 +769,9 @@ export function DetailScreen() {
               })
             }
           >
-            <Text style={S.small}>댓글 {post.comments.length}개</Text>
+            <Text style={S.small}>
+              댓글 {post.commentCount ?? post.comments.length}개
+            </Text>
           </Pressable>
           <CopyPostLink id={post.id} visibility={post.visibility} />
         </View>
@@ -696,9 +788,15 @@ export function DetailScreen() {
           />
         ))}
         <View
-          style={[S.row, { justifyContent: 'space-between', marginTop: 20 }]}
+          style={[
+            S.row,
+            { justifyContent: 'space-between', marginTop: 20 },
+          ]}
         >
-          <Tap label="이전 날" onPress={() => setDay(Math.max(0, day - 1))}>
+          <Tap
+            label="이전 날"
+            onPress={() => setDay(Math.max(0, day - 1))}
+          >
             <Text style={S.small}>‹ 이전 날</Text>
           </Tap>
           <Text style={S.small}>
@@ -706,7 +804,9 @@ export function DetailScreen() {
           </Text>
           <Tap
             label="다음 날"
-            onPress={() => setDay(Math.min(post.days.length - 1, day + 1))}
+            onPress={() =>
+              setDay(Math.min(post.days.length - 1, day + 1))
+            }
           >
             <Text style={S.small}>다음 날 ›</Text>
           </Tap>
@@ -745,7 +845,11 @@ export function DetailScreen() {
             ‘{post.title}’ 일기가 목록에서 사라져요. 삭제 후에는 되돌릴 수
             없어요.
           </Text>
-          <Button secondary label="취소" onPress={() => setDeleting(false)} />
+          <Button
+            secondary
+            label="취소"
+            onPress={() => setDeleting(false)}
+          />
           <Text accessibilityRole="alert" style={{ color: C.red }}>
             {removeError}
           </Text>
@@ -760,105 +864,7 @@ export function DetailScreen() {
     </SafeAreaView>
   );
 }
-export function CommentsScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { state, dispatch } = useLounge();
-  const post = state.posts.find((p) => p.id === id);
-  const [text, setText] = useState('');
-  const [preview, setPreview] = useState(false);
-  if (!post)
-    return (
-      <Page title="댓글">
-        <Text style={S.empty}>삭제된 여행일기입니다.</Text>
-      </Page>
-    );
-  return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <Page
-        title="댓글"
-        bottom={
-          <View style={S.row}>
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              accessibilityLabel="댓글"
-              placeholder="따뜻한 한마디를 남겨주세요"
-              style={[S.input, { flex: 1 }]}
-            />
-            <Button
-              label="등록"
-              disabled={!text.trim()}
-              onPress={() => {
-                dispatch({
-                  type: 'comment',
-                  id: post.id,
-                  name: state.name,
-                  text,
-                  noticeId: `comment-${Date.now()}`,
-                });
-                setText('');
-                if (post.owner !== 'me') setPreview(true);
-              }}
-            />
-          </View>
-        }
-      >
-        <Text style={S.tag}>{post.title}</Text>
-        <Heading
-          title="함께 나눈 이야기"
-          sub={`댓글 ${post.comments.length}개`}
-        />
-        <View style={S.group}>
-          {post.comments.map((c, i) => (
-            <View key={i} style={S.listRow}>
-              <Avatar name={c.name} />
-              <View style={{ flex: 1 }}>
-                <Text style={S.body}>{c.name}</Text>
-                <Text style={S.small}>방금 전</Text>
-                <Text style={[S.body, { marginTop: 8 }]}>{c.text}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-        {post.owner === 'me' && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              dispatch({
-                type: 'comment',
-                id: post.id,
-                name: '세민',
-                text: '다음 여행도 같이 가자!',
-                noticeId: `comment-${Date.now()}`,
-              });
-              router.push('/notifications');
-            }}
-          >
-            <Text style={[S.small, { textDecorationLine: 'underline' }]}>
-              미리보기 · 메이트 댓글 도착시키기
-            </Text>
-          </Pressable>
-        )}
-      </Page>
-      {preview && (
-        <Sheet title="댓글 알림 디자인" onClose={() => setPreview(false)}>
-          <View style={S.card}>
-            <Text style={S.body}>{state.name}님이 댓글을 남겼어요.</Text>
-            <Text style={S.small}>{post.title}</Text>
-          </View>
-          <Text style={S.sub}>
-            작성자에게 전달되는 알림 예시입니다. 실제 서버와는 연결되지
-            않았어요.
-          </Text>
-          <Button label="확인" onPress={() => setPreview(false)} />
-        </Sheet>
-      )}
-    </KeyboardAvoidingView>
-  );
-}
+export { CommentsScreen } from './CommentsScreen';
 const D = StyleSheet.create({
   paperScroll: {
     flex: 1,

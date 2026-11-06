@@ -1,7 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { type ComponentProps, type ReactNode } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import {
+  useCallback,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import {
   Modal,
   Pressable,
@@ -101,7 +106,12 @@ export function Header({
   right?: ReactNode;
   back?: boolean;
 }) {
-  const { state } = useLounge();
+  const { state, loadNotices } = useLounge();
+  useFocusEffect(
+    useCallback(() => {
+      if (!title) void loadNotices().catch(() => {});
+    }, [loadNotices, title]),
+  );
   return (
     <View style={S.header}>
       {title ? (
@@ -131,7 +141,7 @@ export function Header({
           />
           <View style={S.row}>
             <Tap label="내 프로필" onPress={() => router.push('/profile')}>
-              <Avatar name={state.name} />
+              <Avatar name={state.name} uri={state.avatarUrl} />
             </Tap>
             <Tap label="알림" onPress={() => router.push('/notifications')}>
               <Icon name="notifications-outline" />
@@ -143,12 +153,21 @@ export function Header({
     </View>
   );
 }
-export function Avatar({ name }: { name: string }) {
+export function Avatar({ name, uri }: { name: string; uri?: string | null }) {
+  const [failedUri, setFailedUri] = useState<string | null>(null);
   return (
-    <View style={S.avatar}>
-      <Text style={{ color: C.navy, fontWeight: '600' }}>
-        {name.slice(0, 1)}
-      </Text>
+    <View style={S.avatar} accessibilityLabel={`${name} 프로필 사진`}>
+      {uri && uri !== failedUri ? (
+        <Image
+          key={uri}
+          source={{ uri }}
+          contentFit="cover"
+          style={{ width: '100%', height: '100%', borderRadius: 17 }}
+          onError={() => setFailedUri(uri)}
+        />
+      ) : (
+        <Icon name="person" size={19} />
+      )}
     </View>
   );
 }

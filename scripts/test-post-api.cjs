@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const ts=require('typescript');
-function adapter(request,fetchResponse=fetch){
+function adapter(request,fetchResponse=fetch,env={}){
  const modules={};
  function load(file){
   if(modules[file])return modules[file];
@@ -15,7 +15,7 @@ function adapter(request,fetchResponse=fetch){
    if(name.includes('post-model'))return load('src/features/diary/post-model.ts');
    if(name==='@/features/auth/session')return {apiRequest:request};
    throw Error('Unexpected import: '+name);
-  },FormData,Blob,Date,fetch:fetchResponse,process:{env:{EXPO_PUBLIC_BACKEND_URL:'https://api.example.test'}}});
+  },FormData,Blob,Date,fetch:fetchResponse,process:{env:{EXPO_PUBLIC_BACKEND_URL:'https://api.example.test',...env}}});
   return modules[file]=module.exports;
  }
  return {...load('src/features/lounge/post-api.ts'),...load('src/features/share/share-api.ts')};
@@ -111,4 +111,45 @@ test('feed requests the current account scope and page and maps preview cards',a
 test('feed errors are surfaced instead of treating a failed request as an empty list',async()=>{
  const api=adapter(async()=>{throw Error('list_feed missing')});
  await assert.rejects(api.getPosts('ME',1,'owner'),/list_feed missing/);
+});
+
+test('shared diary uses its own server while app detail keeps authenticated API', async () => {
+ const calls=[];
+ const api=adapter(async path=>{calls.push(path);return row},async(url,options)=>{
+  assert.equal(url,'http://localhost:3002/posts/42');
+  assert.equal(options.credentials,'omit');
+  assert.equal(options.headers,undefined);
+  return {ok:true,status:200,json:async()=>({data:{...row,visibility:'PUBLIC'}})};
+ },{EXPO_PUBLIC_SHARE_API_URL:'http://localhost:3002/'});
+ await api.getSharedPost('42',new AbortController().signal);
+ await api.getPost('42','owner');
+ assert.deepEqual(calls,['/posts/42']);
+});
+
+test('post detail keeps the author photo when provided and accepts older responses', async () => {
+ const avatarUrl='https://example.com/avatar.jpg';
+ const api=adapter(async()=>({...row,author:{nickname:'작성자',avatar_url:avatarUrl}}));
+ const post=await api.getPost('42','viewer');
+ assert.equal(post.author,'작성자');
+ assert.equal(post.authorAvatarUrl,avatarUrl);
+ const older=await adapter(async()=>row).getPost('42','viewer');
+ assert.equal(older.authorAvatarUrl,undefined);
+});
+
+test('likes use idempotent authenticated PUT and DELETE; detail keeps saved count', async () => {
+ const calls=[];
+ const api=adapter(async(path,method)=>{calls.push([path,method]);return {...row,likeCount:7,likedByMe:true}});
+ await api.setPostLike('42',true);
+ await api.setPostLike('42',false);
+ assert.deepEqual(calls,[['/posts/42/likes/me','PUT'],['/posts/42/likes/me','DELETE']]);
+ const post=await api.getPost('42','viewer');
+ assert.equal(post.likes,7);assert.equal(post.liked,true);
+});
+test('search requests the full server feed with encoded query and personal scope', async () => {
+ const api=adapter(async(path)=>{
+  assert.equal(path,'/posts?scope=ME&sort=LATEST&page=2&limit=20&q='+encodeURIComponent('진주 & 여행'));
+  return {items:[],total:0};
+ });
+ const reply=await api.getPosts('ME',2,'owner','진주 & 여행');
+ assert.equal(reply.total,0);
 });

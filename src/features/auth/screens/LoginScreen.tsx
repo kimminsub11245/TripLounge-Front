@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from '@/components/safe-area';
-import { getAuthConfig, resetSignIn, signIn, useSession } from '../session';
+import { getAuthConfig, resetSignIn, signIn } from '../session';
 
 // Temporary scenic images. Replace these sources when the final welcome artwork arrives.
 const scenery = {
@@ -39,7 +39,6 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [appleEnabled, setAppleEnabled] = useState(false);
-  const session = useSession();
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     let active = true;
@@ -144,15 +143,6 @@ export default function LoginScreen() {
                 ? '로그인 진행 중…'
                 : '소셜 계정으로 로그인해 여행을 기록해 보세요.'}
             </Text>
-            <Pressable
-              onPress={() => router.replace('/home')}
-              accessibilityRole="button"
-              style={styles.browse}
-            >
-              <Text style={styles.browseText}>
-                {session ? '내 일기로 이동' : '로그인 없이 둘러보기'}
-              </Text>
-            </Pressable>
           </View>
         </View>
       </ScrollView>
@@ -232,12 +222,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: 'center',
     marginTop: 9,
-  },
-  browse: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  browseText: {
-    color: TripTheme.primary,
-    fontSize: 13,
-    textDecorationLine: 'underline',
   },
   pressed: { opacity: 0.7 },
 });

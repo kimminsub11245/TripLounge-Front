@@ -2,7 +2,8 @@ import type { Post } from '../lounge/store';
 import { readPost, type StoredPost } from '../diary/post-model';
 
 const backendUrl =
-  process.env.EXPO_PUBLIC_BACKEND_URL?.replace(/\/$/, '') || '';
+  (process.env.EXPO_PUBLIC_SHARE_API_URL ||
+    process.env.EXPO_PUBLIC_BACKEND_URL || '').replace(/\/$/, '');
 
 export async function getSharedPost(
   id: string,

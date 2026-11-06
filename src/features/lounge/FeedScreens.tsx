@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, useEffect } from 'react';
 import { useSession } from '../auth/session';
 import { getPosts } from './post-api';
 import {
@@ -138,7 +138,12 @@ export function TravelCard({
           </View>
           {collage && (
             <View style={[S.row, { marginTop: 13 }]}>
-              <Avatar name={author} />
+              <Avatar
+                name={author}
+                uri={
+                  post.owner === 'me' ? state.avatarUrl : post.authorAvatarUrl
+                }
+              />
               <Text style={S.small}>
                 {author} · 함께한 메이트 {post.mates.length}명
               </Text>
@@ -455,21 +460,90 @@ export function SearchScreen() {
   const { state, dispatch } = useLounge();
   const [query, setQuery] = useState('');
   const [submitted, setSubmitted] = useState('');
+  const session = useSession();
+  const userId = session?.user.id;
+  const account = useRef(userId);
+  useEffect(() => {
+    account.current = userId;
+    return () => {
+      account.current = undefined;
+    };
+  }, [userId]);
+  const [results, setResults] = useState({
+    owner: '',
+    query: '',
+    posts: [] as Post[],
+    total: 0,
+    page: 0,
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const request = useRef(0);
+  const pending = useRef(false);
+  async function loadSearch(value: string, page = 1) {
+    if (!userId || (page > 1 && pending.current)) return;
+    const current = ++request.current;
+    pending.current = true;
+    setLoading(true);
+    setError('');
+    try {
+      const reply = await getPosts(
+        mine === '1' ? 'ME' : 'ALL',
+        page,
+        userId,
+        value,
+      );
+      if (current !== request.current || account.current !== userId) return;
+      setResults((previous) => ({
+        owner: userId,
+        query: value,
+        posts:
+          page > 1
+            ? [
+                ...previous.posts,
+                ...reply.posts.filter(
+                  (p) => !previous.posts.some((old) => old.id === p.id),
+                ),
+              ]
+            : reply.posts,
+        total: reply.total,
+        page,
+      }));
+      dispatch({ type: 'server-posts', posts: reply.posts });
+    } catch (e) {
+      if (current === request.current && account.current === userId)
+        setError(e instanceof Error ? e.message : '검색하지 못했어요.');
+    } finally {
+      if (current === request.current) {
+        pending.current = false;
+        setLoading(false);
+      }
+    }
+  }
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        request.current++;
+        pending.current = false;
+      },
+      [],
+    ),
+  );
   function search(text: string) {
     const value = text.trim();
     setQuery(value);
     setSubmitted(value);
+    if (value) void loadSearch(value);
     if (value)
       dispatch({
         type: 'recent',
         values: [value, ...state.recent.filter((x) => x !== value)].slice(0, 8),
       });
   }
-  const items = state.posts.filter(
-    (p) =>
-      (mine !== '1' || p.owner === 'me') &&
-      (p.title + p.city + p.author).includes(submitted),
-  );
+  const items =
+    results.owner === userId && results.query === submitted
+      ? results.posts
+      : [];
   return (
     <Page title="검색">
       <View style={F.search}>
@@ -491,12 +565,38 @@ export function SearchScreen() {
         <>
           <Heading
             title={`‘${submitted}’`}
-            sub={`여행일기 ${items.length}개의 검색 결과`}
+            sub={
+              loading
+                ? '검색 중이에요.'
+                : `여행일기 ${results.query === submitted && results.owner === userId ? results.total : 0}개의 검색 결과`
+            }
           />
           {items.map((p) => (
             <TravelCard key={p.id} post={p} collage />
           ))}
-          {!items.length && (
+          {!!error && (
+            <Text accessibilityRole="alert" style={[S.sub, { color: C.red }]}>
+              {error}
+            </Text>
+          )}
+          {!!error && (
+            <Button
+              secondary
+              label="다시 검색"
+              onPress={() => void loadSearch(submitted)}
+            />
+          )}
+          {!loading &&
+            !error &&
+            items.length < results.total &&
+            results.query === submitted && (
+              <Button
+                secondary
+                label="검색 결과 더 보기"
+                onPress={() => void loadSearch(submitted, results.page + 1)}
+              />
+            )}
+          {!loading && !error && !items.length && (
             <Text style={S.empty}>다른 여행지로 검색해 보세요.</Text>
           )}
         </>

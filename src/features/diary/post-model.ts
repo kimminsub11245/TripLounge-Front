@@ -8,8 +8,14 @@ export const visibility = {
   비공개: 'PRIVATE',
 } as const;
 export type StoredPost = {
+  author?: { nickname: string; avatar_url?: string | null } | null;
   id: number;
   user_id: string;
+  commentCount?: number;
+  likeCount?: number;
+  like_count?: number;
+  likedByMe?: boolean;
+  liked?: boolean;
   start_date: string;
   end_date: string;
   visibility: string;
@@ -91,7 +97,10 @@ export function readPost(post: StoredPost, userId: string): Post {
   return {
     id: String(post.id),
     owner: post.user_id === userId ? 'me' : post.user_id,
-    author: post.user_id === userId ? '나' : '여행자',
+    author:
+      post.author?.nickname ||
+      (post.user_id === userId ? '나' : '여행자'),
+    authorAvatarUrl: post.author?.avatar_url,
     title: days[0]?.title || '여행일기',
     city: (days[0] as Day & { city?: string })?.city || '여행',
     start: Number(post.start_date.slice(-2)),
@@ -105,8 +114,9 @@ export function readPost(post: StoredPost, userId: string): Post {
         ([, value]) => value === post.visibility,
       )?.[0] || '비공개',
     days,
-    likes: 0,
-    liked: false,
+    likes: post.likeCount ?? post.like_count ?? 0,
+    liked: post.likedByMe ?? post.liked ?? false,
+    commentCount: post.commentCount,
     comments: [],
   };
 }

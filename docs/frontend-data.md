@@ -1,6 +1,6 @@
 # 프론트 데이터 흐름
 
-홈·일기목록은 `features/lounge/FeedScreens.tsx`에서 서버 목록 API를 호출한다. 홈은 `GET /posts?scope=ALL`, 내 일기는 `GET /posts?scope=ME`를 사용하고 20개씩 추가 조회한다. 로그인 계정 변경 및 화면 복귀 시 다시 조회하며, 이전 계정의 지연 응답은 반영하지 않는다. 검색은 현재 메모리에 불러온 게시글을 대상으로 한다. 이전 `DiaryList`, `DiaryCard`, `demo-feed`, `useDiaryFeed`는 실제 화면에서 사용하지 않아 제거했다.
+홈·일기목록은 `features/lounge/FeedScreens.tsx`에서 서버 목록 API를 호출한다. 홈은 `GET /posts?scope=ALL`, 내 일기는 `GET /posts?scope=ME`를 사용하고 20개씩 추가 조회한다. 로그인 계정 변경 및 화면 복귀 시 다시 조회하며, 이전 계정의 지연 응답은 반영하지 않는다. 검색은 목록 API의 q 파라미터로 서버 전체 게시글을 조회한다. 이전 `DiaryList`, `DiaryCard`, `demo-feed`, `useDiaryFeed`는 실제 화면에서 사용하지 않아 제거했다.
 
 - 인증: `features/auth/session.ts`
 - 게시글 조회·작성·수정·삭제와 사진 업로드: `features/lounge/post-api.ts`
@@ -9,7 +9,7 @@
 - 사진 GPS·시간 해석: `features/lounge/photo-metadata.ts`
 - 기존 `/uploads/` 사진 주소 호환: `features/lounge/photo-uri.ts`
 
-`store.tsx`는 실행 중인 화면 상태이며 DB가 아니다. 목록 카드 응답은 제목·미리보기 사진 중심이며, 글을 열면 기존 상세 API로 본문·일차·사진 위치를 다시 조회한다. 목록 조회 실패는 빈 목록으로 처리하지 않고 오류와 재시도 버튼을 표시한다. 좋아요·댓글·메이트의 실제 서버 연동 여부는 별도로 확인해야 한다.
+`store.tsx`는 실행 중인 화면 상태이며 DB가 아니다. 목록 카드 응답은 제목·미리보기 사진 중심이며, 글을 열면 기존 상세 API로 본문·일차·사진 위치를 다시 조회한다. 목록 조회 실패는 빈 목록으로 처리하지 않고 오류와 재시도 버튼을 표시한다. 좋아요·댓글·메이트는 아래 API를 통해 서버와 연동하며 실제 DB 동작은 별도 통합 검증이 필요하다.
 
 ## 본문 편집과 저장
 
@@ -32,3 +32,39 @@ Expo SDK 58을 사용한다. 다른 컴퓨터에서 받은 뒤 `npm ci`로 잠�
 앱에서는 `.env.local`의 `EXPO_PUBLIC_NATIVE_BACKEND_URL`에 휴대폰에서 접속 가능한 서버 주소가 필요하다. 컴퓨터의 `localhost`는 휴대폰에서 같은 서버를 가리키지 않는다. 웹용 `EXPO_PUBLIC_BACKEND_URL`은 별도로 유지할 수 있다. 실제 `.env.local`은 Git에 올리지 않는다.
 
 Supabase Redirect URLs에는 설치 앱의 `triploungefront://auth/callback`을 등록해야 한다. 개발 중 로그인 버튼을 누르면 현재 복귀 주소를 터미널에 출력한다. Expo Go 주소는 실행 환경과 터널에 따라 달라지며, Expo 공식 문서는 OAuth 검증에 개발 빌드를 권장한다. 앱 로그인·갱신·로그아웃의 API 흐름은 모의 응답 테스트를 통과했지만 실제 기기 로그인 완료 검증은 서버 주소와 Redirect URLs 설정 후 진행해야 한다. 백엔드 소스와 DB는 변경하지 않았다.
+
+## 공유 웹 서버 연결
+
+`/share/[id]`는 `EXPO_PUBLIC_SHARE_API_URL`의 `GET /posts/:id`를 쿠키·로그인 토큰 없이 호출한다. 주소가 비어 있으면 기존 `EXPO_PUBLIC_BACKEND_URL`을 사용한다. 앱 로그인·작성·상세 조회의 서버 주소는 변경하지 않는다. 공유 링크 자체의 웹 주소는 `EXPO_PUBLIC_WEB_URL`이며 API 주소와 다르다.
+
+로컬에서는 `feature/post-test` 서버를 별도 포트로 실행하고 공유 API 주소에 지정한다. 해당 브랜치는 수정·삭제도 인증이 없으므로 그대로 외부 공개하지 않는다. DB의 익명 조회 권한도 필요하다. 공유 화면은 PUBLIC 게시글만 표시하지만, 실제 접근 제한은 서버에서도 보장해야 한다. 환경변수 변경 후 Expo를 재시작한다.
+
+## 프로필·좋아요·알림 서버 연결 (2026-11-03)
+
+최신 backend develop의 `GET /users/me`, `PATCH /users/me`, `POST /users/me/avatar`를 `features/lounge/profile-api.ts`에서 호출한다. 프로필 조회·저장 응답은 `avatar_url`, 수정 요청은 `avatarUrl`이다. 프론트 상태에는 `avatarUrl`로 변환한다. 프로필 사진은 5MB 이하 한 장을 multipart `image`로 업로드하며 이 API 자체가 DB의 사진 주소도 변경한다. 이후 닉네임·소개 저장이 실패해도 업로드된 사진은 반영된 상태이므로 화면에 저장된 URL을 유지하고 재시도 시 중복 업로드하지 않는다. 기본 이미지 복귀는 PATCH의 `avatarUrl: null`이다. 파일 삭제는 별도 API가 없어 프론트에서 수행하지 않는다.
+
+게시글 작성자 사진은 응답의 `author.avatar_url`을 읽는다. 상세 GET이 작성자 정보를 반환하지 않는 경우 타인의 프사를 만들어내지 않고 기본 아이콘을 표시한다. 좋아요는 `PUT /posts/:id/likes/me`와 `DELETE /posts/:id/likes/me` 성공 후 화면을 갱신한다. 상세 조회의 `likeCount`·`likedByMe`도 반영한다.
+
+`features/lounge/notification-api.ts`에서 `/notifications` 목록·페이지 조회, PATCH 읽음 처리, `/:id/target` 대상 확인을 호출한다. 홈·설정 등의 헤더가 있는 화면 복귀 시 첫 페이지를 조회하며 알림 화면에서 추가 페이지를 읽는다. 읽지 않은 수와 헤더 점은 현재 불러온 알림 기준이며 푸시·실시간 구독은 없다. 서버 응답에 발신자 프로필이 없어 기본 아이콘과 알림 종류에 따른 문구를 표시한다. 대상이 없거나 조회 실패 시 오류를 표시한다. 친구 요청 알림은 메이트 요청 화면으로 이동하며 해당 화면에서 승인·거절 API를 호출한다.
+
+검색은 `/posts`의 `q`로 서버 전체를 조회하고 결과를 추가로 불러온다. 목록은 기존 LATEST 요청을 유지한다. 현재 UI의 오래된순은 서버가 지원하지 않아 불러온 항목 안의 여행 시작일 정렬을 유지한다. 이전·다음 게시글과 일차 개별 조회 API는 현재 UI에서 사용하지 않는다.
+
+이 연결은 develop API 계약 기준이다. 배포 main에 아직 병합되지 않았으면 배포 서버에서는 동작하지 않는다. 11월 3일 작업에서는 친구·댓글·알림 설정 스위치·공유 웹을 제외했으며, 친구·댓글의 후속 연결은 아래와 같다. 백엔드 파일·SQL·DB는 수정하지 않았다. 실제 업로드·프로필 재로그인 유지·좋아요 재조회·다른 사용자 알림 발생은 팀 DB 설정과 로그인 계정으로 통합 검증해야 한다.
+
+## 친구·댓글 연결 (2026-11-06)
+
+로컬 backend develop `a0e369c` 기준으로 연결했다. 백엔드 소스·SQL·DB·환경변수는 변경하지 않았다.
+
+- `features/lounge/friend-api.ts`: 친구 코드, 친구 목록, 받은/보낸 요청, 요청 전송·승인·거절·취소, 친구 삭제 API.
+- `features/lounge/FriendScreens.tsx`: 메이트·친구 추가·요청 화면. 예시 코드와 로컬 승인 대신 서버 응답을 사용한다. 요청 목록은 추가 조회하며 작업 실패를 표시한다.
+- `features/lounge/comment-api.ts`: 댓글·답글 목록과 작성·수정·삭제 API.
+- `features/lounge/CommentsScreen.tsx`: 댓글과 답글 추가 조회, 본인 댓글 수정·삭제, 삭제된 부모 댓글 표시. 서버 저장 성공 후 목록과 게시글 댓글 수를 갱신한다.
+- `features/lounge/store.tsx`: 실제 친구 목록을 공유하고 계정 전환 전 응답이 새 계정에 반영되지 않도록 한다.
+- `features/lounge/DiaryScreens.tsx`: 여행 동행자 선택에 실제 친구 UUID를 사용한다. 이름이 같은 친구도 ID로 구별한다.
+- `features/diary/post-model.ts`: 상세 응답의 `commentCount`를 화면 상태로 전달한다.
+
+친구 코드는 서버 규격인 영문 대문자·숫자 7자리다. 친구 요청 응답에는 상대 닉네임·사진이 없어 요청 화면에 상대 UUID를 표시한다. 승인된 친구 목록에는 서버의 닉네임과 사진을 사용한다. 별도 사용자 검색 API는 임의로 만들지 않았다.
+
+알림 설정 스위치를 저장하는 API는 현재 없어 연결하지 않았다. 게시글 상세의 중복 라우트와 작성자 정보 누락도 백엔드 담당자의 확인이 필요하다.
+
+타입 검사, 린트, API 모의 응답 테스트 41개, 웹 export가 통과했다. 실제 로그인한 두 계정 간 친구 승인·삭제와 댓글·답글의 DB 저장/재조회는 이번 작업에서 실행하지 않았다. 배포 서버를 사용할 때는 해당 develop 기능이 배포 브랜치에 포함되어 있어야 한다.
