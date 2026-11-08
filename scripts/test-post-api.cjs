@@ -42,7 +42,7 @@ test('failed POST retry reuses uploaded image',async()=>{
 
 test('shared diary is fetched anonymously without token or cookies',async()=>{
  const api=adapter(()=>{throw Error('must not use session')},async(url,options)=>{
-  assert.equal(url,'https://api.example.test/posts/42');assert.equal(options.credentials,'omit');assert.equal(options.headers,undefined);assert.equal(options.cache,'no-store');
+  assert.equal(url,'https://api.example.test/shared/posts/42');assert.equal(options.credentials,'omit');assert.equal(options.headers,undefined);assert.equal(options.cache,'no-store');
   return {ok:true,status:200,json:async()=>({data:{...row,visibility:'PUBLIC'}})};
  });
  const post=await api.getSharedPost('42',new AbortController().signal);assert.equal(post.id,'42');assert.equal(post.author,'여행자');
@@ -116,7 +116,7 @@ test('feed errors are surfaced instead of treating a failed request as an empty 
 test('shared diary uses its own server while app detail keeps authenticated API', async () => {
  const calls=[];
  const api=adapter(async path=>{calls.push(path);return row},async(url,options)=>{
-  assert.equal(url,'http://localhost:3002/posts/42');
+  assert.equal(url,'http://localhost:3002/shared/posts/42');
   assert.equal(options.credentials,'omit');
   assert.equal(options.headers,undefined);
   return {ok:true,status:200,json:async()=>({data:{...row,visibility:'PUBLIC'}})};

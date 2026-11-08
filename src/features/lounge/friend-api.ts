@@ -4,6 +4,11 @@ export type FriendRequest = {
   id: string;
   sender_id: string;
   receiver_id: string;
+  counterpart: {
+    id: string;
+    nickname: string;
+    avatar_url: string | null;
+  };
   created_at: string;
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
 };

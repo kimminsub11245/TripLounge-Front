@@ -397,14 +397,13 @@ export function RequestsScreen() {
       {requests.map((request) => (
         <View key={request.id} style={S.card}>
           <View style={S.row}>
-            <Avatar name="메이트" />
+            <Avatar
+              name={request.counterpart?.nickname || '메이트'}
+              uri={request.counterpart?.avatar_url}
+            />
             <View style={{ flex: 1 }}>
-              <Text style={S.section}>메이트 요청</Text>
-              <Text selectable style={S.small}>
-                사용자{' '}
-                {direction === 'RECEIVED'
-                  ? request.sender_id
-                  : request.receiver_id}
+              <Text style={S.section}>
+                {request.counterpart?.nickname || '메이트'}
               </Text>
               <Text style={S.small}>
                 {new Date(request.created_at).toLocaleString('ko-KR')}

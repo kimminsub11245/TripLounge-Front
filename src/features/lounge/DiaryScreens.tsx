@@ -113,7 +113,7 @@ export function CreateScreen() {
     day?: string;
     photo?: string;
   }>();
-  const step = routeStep || 'dates';
+  const step = routeStep || 'mates';
   const { state, dispatch, loadFriends } = useLounge();
   const draft = state.draft;
   const [selectedDay, setDay] = useState(Number(routeDay) || 0);
@@ -540,18 +540,39 @@ export function CreateScreen() {
         title="함께한 메이트"
         bottom={
           <Button
-            label={`${draft.mates.length}명과 기록 시작하기`}
-            onPress={() => go('editor')}
+            label={
+              draft.mates.length
+                ? `친구 ${draft.mates.length}명과 함께 · 다음`
+                : '혼자 떠난 여행 · 다음'
+            }
+            onPress={() => go('dates')}
           />
         }
       >
-        <Progress step={1} />
+        <Progress step={0} />
         {error ? <Text style={{ color: C.red }}>{error}</Text> : null}
         <Heading
           title="누구와 함께했나요?"
-          sub="소중한 여행을 함께한 메이트를 선택해요."
+          sub={
+            draft.mates.length
+              ? `함께한 친구 ${draft.mates.length}명 · 나를 포함해 총 ${draft.mates.length + 1}명`
+              : '혼자 떠났나요? 함께한 친구가 있다면 선택해 주세요.'
+          }
         />
         <View style={S.group}>
+          <Row
+            title="혼자 여행했어요"
+            onPress={() => update({ ...draft, mates: [], memberIds: [] })}
+          >
+            <Icon
+              name={
+                draft.mates.length === 0
+                  ? 'checkmark-circle'
+                  : 'ellipse-outline'
+              }
+              color={draft.mates.length === 0 ? C.navy : '#C4D4D9'}
+            />
+          </Row>
           {state.friends.map(({ id: friendId, name: n }) => (
             <Row
               key={friendId}
