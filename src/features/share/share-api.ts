@@ -14,7 +14,7 @@ export async function getSharedPost(
     throw new Error(
       '일기 서버에 연결할 준비 중이에요. 잠시 후 다시 방문해 주세요.',
     );
-  const response = await fetch(`${backendUrl}/posts/${id}`, {
+  const response = await fetch(`${backendUrl}/shared/posts/${id}`, {
     credentials: 'omit',
     cache: 'no-store',
     signal,

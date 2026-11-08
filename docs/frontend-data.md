@@ -35,9 +35,9 @@ Supabase Redirect URLs에는 설치 앱의 `triploungefront://auth/callback`을 
 
 ## 공유 웹 서버 연결
 
-`/share/[id]`는 `EXPO_PUBLIC_SHARE_API_URL`의 `GET /posts/:id`를 쿠키·로그인 토큰 없이 호출한다. 주소가 비어 있으면 기존 `EXPO_PUBLIC_BACKEND_URL`을 사용한다. 앱 로그인·작성·상세 조회의 서버 주소는 변경하지 않는다. 공유 링크 자체의 웹 주소는 `EXPO_PUBLIC_WEB_URL`이며 API 주소와 다르다.
+`/share/[id]`는 `EXPO_PUBLIC_SHARE_API_URL`의 `GET /shared/posts/:id`를 쿠키·로그인 토큰 없이 호출한다. 주소가 비어 있으면 기존 `EXPO_PUBLIC_BACKEND_URL`을 사용한다. 앱 로그인·작성·상세 조회의 서버 주소는 변경하지 않는다. 공유 링크 자체의 웹 주소는 `EXPO_PUBLIC_WEB_URL`이며 API 주소와 다르다.
 
-로컬에서는 `feature/post-test` 서버를 별도 포트로 실행하고 공유 API 주소에 지정한다. 해당 브랜치는 수정·삭제도 인증이 없으므로 그대로 외부 공개하지 않는다. DB의 익명 조회 권한도 필요하다. 공유 화면은 PUBLIC 게시글만 표시하지만, 실제 접근 제한은 서버에서도 보장해야 한다. 환경변수 변경 후 Expo를 재시작한다.
+공유 API는 develop에 추가한 조회 전용 경로를 사용한다. Render에서는 `EXPO_PUBLIC_SHARE_API_URL=https://triplounge-backtestserver.onrender.com`으로 설정하고 재배포한다. 통합 DB에 `005_shared_post_readonly.sql` 적용이 필요하다. 서버와 프론트 모두 PUBLIC 게시글만 반환·표시한다. 기존 앱 `/posts` 경로와 인증은 유지한다. 로컬 환경변수 변경 후 Expo를 재시작한다.
 
 ## 프로필·좋아요·알림 서버 연결 (2026-11-03)
 
