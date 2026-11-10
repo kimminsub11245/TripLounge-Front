@@ -99,7 +99,12 @@ function SharedDiary({ id }: { id: string }) {
         >
           {current && post ? (
             <>
-              <DiaryContent post={post} day={current} author={post.author} />
+              <DiaryContent
+                key={day}
+                post={post}
+                day={current}
+                author={post.author}
+              />
               {post.days.length > 1 && (
                 <View
                   style={[

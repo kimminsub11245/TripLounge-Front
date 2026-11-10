@@ -26,6 +26,7 @@ export default function DiaryMap({ points, picker, onSelect }: NaverMapProps) {
   if (!uri) return <Text style={S.empty}>네이버 지도 설정이 필요해요.</Text>;
   return (
     <iframe
+      key={uri}
       ref={frame}
       title="사진 위치 네이버 지도"
       src={uri}

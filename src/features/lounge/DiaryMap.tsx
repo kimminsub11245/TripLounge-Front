@@ -33,7 +33,7 @@ export default function DiaryMap({ points, picker, onSelect }: NaverMapProps) {
     );
   return (
     <WebView
-      key={attempt}
+      key={`${uri}:${attempt}`}
       source={{ uri }}
       style={{ flex: 1 }}
       onError={() => setFailed(true)}

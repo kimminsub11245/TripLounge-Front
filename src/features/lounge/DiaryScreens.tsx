@@ -723,6 +723,7 @@ export function DetailScreen() {
         ]}
       >
         <DiaryContent
+          key={`${post.id}:${day}`}
           post={post}
           day={current}
           author={author}
