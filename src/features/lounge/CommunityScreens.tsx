@@ -1,9 +1,5 @@
 import { useSession, signOut } from '@/features/auth/session';
-import {
-  router,
-  useLocalSearchParams,
-  useFocusEffect,
-} from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { updateProfile, uploadAvatar } from './profile-api';
@@ -249,39 +245,7 @@ export function SettingsScreen() {
         <Row
           title="계정 관리"
           sub="디자인 미리보기 계정"
-          onPress={() =>
-            router.push({
-              pathname: '/service',
-              params: { page: 'account' },
-            })
-          }
-        />
-      </View>
-      <Text style={S.label}>Trip Lounge</Text>
-      <View style={S.group}>
-        <Row
-          title="공지사항"
-          sub="새로워진 라운지에 오신 것을 환영해요"
-          onPress={() =>
-            router.push({
-              pathname: '/service',
-              params: { page: 'notice' },
-            })
-          }
-        />
-        <Row
-          title="도움말 및 서비스 정보"
           onPress={() => router.push('/service')}
-        />
-        <Row
-          title="디자인 시스템"
-          sub="컬러 · 타이포 · 모티브"
-          onPress={() =>
-            router.push({
-              pathname: '/service',
-              params: { page: 'design' },
-            })
-          }
         />
       </View>
       <Text style={S.empty}>Trip Lounge · Design Preview 1.0</Text>
@@ -486,86 +450,13 @@ export function ServiceScreen() {
       );
     }
   };
-  const { page } = useLocalSearchParams<{ page?: string }>();
-  if (page === 'account')
-    return (
-      <Page title="계정 관리">
-        <Heading
-          title={session ? '로그인한 계정' : '로그인이 필요해요'}
-          sub={session?.user.email}
-        />
-        {session && <Button label="로그아웃" onPress={logout} />}
-      </Page>
-    );
-  if (page === 'notice')
-    return (
-      <Page title="공지사항">
-        <Text style={S.tag}>업데이트</Text>
-        <Heading title={'새로워진 라운지에\n오신 것을 환영해요.'} />
-        <Text style={S.body}>
-          여행의 사진이 더 잘 보이도록 화면을 정돈했어요. 카드형과
-          단축형을 자유롭게 바꾸고, 메이트와 함께한 순간을 기록해 보세요.
-        </Text>
-      </Page>
-    );
-  if (page === 'design')
-    return (
-      <Page title="디자인 가이드">
-        <Heading
-          title="여행이 주인공인 화면"
-          sub="Trip Lounge의 민트·하늘색 정체성을 유지했어요."
-        />
-        <View style={S.card}>
-          <Text style={S.section}>컬러</Text>
-          {[
-            ['Mint', C.mint],
-            ['Sky', C.sky],
-            ['Navy', C.navy],
-            ['Ink', C.ink],
-          ].map(([name, color]) => (
-            <View key={name} style={[S.row, { marginTop: 15 }]}>
-              <View
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 10,
-                  backgroundColor: color,
-                }}
-              />
-              <Text style={S.body}>
-                {name} · {color}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <View style={S.card}>
-          <Text style={S.section}>타이포와 형태</Text>
-          <Text style={S.sub}>
-            제목 22–25 · 섹션 18 · 본문 14–15{'\n'}간격 8 · 12 · 16 · 24
-            {'\n'}
-            카드 18 · 입력 13 · 아이콘 22
-          </Text>
-        </View>
-        <View style={S.card}>
-          <Text style={S.section}>참고한 디자인 원칙</Text>
-          <Text style={S.sub}>
-            토스: 읽기 쉬운 정보 위계와 명확한 다음 행동.{'\n\n'}트리플:
-            여행 사진을 중심으로 한 탐색, 날짜·장소 중심의 여행 기록.
-            {'\n\n'}Trip Lounge의 컬러와 커뮤니티 흐름에 맞춰
-            재구성했습니다.
-          </Text>
-        </View>
-      </Page>
-    );
   return (
-    <Page title="서비스 정보">
-      <Heading title="Trip Lounge" />
-      <Text style={S.body}>
-        여행의 순간을 기록하고 메이트와 나누는 공간입니다.{'\n\n'}현재
-        화면은 앱 디자인을 검토하기 위한 미리보기입니다. 입력 내용과 친구
-        요청, 댓글 알림은 실행 중인 앱 안에서만 유지됩니다. 실제 로그인,
-        서버 저장, 알림 전송은 연결되지 않았어요.
-      </Text>
+    <Page title="계정 관리">
+      <Heading
+        title={session ? '로그인한 계정' : '로그인이 필요해요'}
+        sub={session?.user.email}
+      />
+      {session && <Button label="로그아웃" onPress={logout} />}
     </Page>
   );
 }

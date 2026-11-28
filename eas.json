@@ -1,0 +1,31 @@
+{
+  "cli": {
+    "version": ">= 27.11.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+   "preview": {
+  "distribution": "internal",
+  "android": {
+    "buildType": "apk"
+  },
+  "env": {
+    "EXPO_PUBLIC_BACKEND_URL": "https://triplounge-backtestserver.onrender.com",
+    "EXPO_PUBLIC_NATIVE_BACKEND_URL": "https://triplounge-backtestserver.onrender.com",
+    "EXPO_PUBLIC_SHARE_API_URL": "https://triplounge-backtestserver.onrender.com",
+    "EXPO_PUBLIC_WEB_URL": "https://triplounge-web.onrender.com",
+    "EXPO_PUBLIC_NAVER_MAP_KEY_ID": "xxi1pmw8s4"
+  }
+},
+    "production": {
+      "autoIncrement": true
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

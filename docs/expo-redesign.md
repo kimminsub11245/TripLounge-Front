@@ -1,7 +1,7 @@
 # Trip Lounge Expo 리디자인
 
 실제 Expo 화면은 `src/features/lounge`에 구현되어 있습니다. `design-preview`는 이전 웹 시안 보관용이며 앱 실행 화면은 이를 사용하지 않습니다.
-
+2
 ## 실행
 
 프로젝트 폴더에서 `npm start`를 실행한 뒤 Expo 개발 화면의 QR로 열거나, 이미 실행 중인 앱을 새로고침하세요. 프로젝트는 Expo SDK 57을 사용하므로 실행 앱도 해당 SDK와 호환되어야 합니다.
