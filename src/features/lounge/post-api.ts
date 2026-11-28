@@ -1,5 +1,6 @@
 import { dayBlocks } from '../diary/diary-document';
 import { Platform } from 'react-native';
+import { File } from 'expo-file-system';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { apiRequest } from '@/features/auth/session';
 import type { Post } from './store';
@@ -30,12 +31,9 @@ export function uploadPostPhoto(uri: string): Promise<UploadedPhoto> {
     if (Platform.OS === 'web') {
       const file = asset.file || (await (await fetch(asset.uri)).blob());
       form.append('image', file, asset.fileName || 'photo.jpg');
-    } else
-      form.append('image', {
-        uri: asset.uri,
-        name: asset.fileName || 'photo.jpg',
-        type: asset.mimeType || 'image/jpeg',
-      } as unknown as Blob);
+    } else {
+      form.append('image', new File(asset.uri), asset.fileName || 'photo.jpg');
+    }
     const photo = await apiRequest<UploadedPhoto>(
       '/posts/images',
       'POST',

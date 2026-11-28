@@ -5,6 +5,7 @@
 let config;try{config=JSON.parse(decodeURIComponent(location.hash.slice(1)));}catch{config={};}
 const status=document.getElementById('status'), select=document.getElementById('select');
 let map,marker,selected,sequence=0;
+let pins=[],route;
 const timer=setTimeout(()=>{status.textContent='지도를 불러오지 못했어요. 네트워크와 지도 설정을 확인해 주세요.';},15000);
 window.navermap_authFailure=()=>{clearTimeout(timer);status.textContent='네이버 지도 인증에 실패했어요. 지도 ID와 등록된 웹 주소를 확인해 주세요.';};
 function setLocation(point){
@@ -13,6 +14,25 @@ function setLocation(point){
  if(marker)marker.setPosition(pos);else marker=new naver.maps.Marker({position:pos,map});
  map.panTo(pos);status.textContent=point.address||'주소가 없는 위치예요. 선택하면 좌표가 저장돼요.';
 }
+function showPoints(points){
+ for(const pin of pins)pin.setMap(null);
+ pins=[];
+ if(route){route.setMap(null);route=null;}
+  const bounds=new naver.maps.LatLngBounds();
+  const path=[];
+  for(const [index,p] of points.entries()){const pos=new naver.maps.LatLng(p.latitude,p.longitude);bounds.extend(pos);path.push(pos);const pin=new naver.maps.Marker({position:pos,map,title:(index+1)+'. '+(p.place||p.address||'사진 위치'),icon:{content:'<div style="background:#245b7a;color:white;border:2px solid white;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-weight:bold">'+(index+1)+'</div>',anchor:new naver.maps.Point(16,16)}});pins.push(pin);naver.maps.Event.addListener(pin,'click',()=>{status.textContent=[(index+1)+'번',p.time,p.place||p.address||'사진 위치'].filter(Boolean).join(' · ');});}
+  if(path.length>1)route=new naver.maps.Polyline({map,path,strokeColor:'#245b7a',strokeWeight:4,strokeOpacity:0.8});
+  if(points.length===1){map.setCenter(path[0]);map.setZoom(14);}
+  if(!points.length){map.setCenter(new naver.maps.LatLng(36.35,127.38));map.setZoom(7);}
+  if(points.length>1)map.fitBounds(bounds,{top:40,right:40,bottom:40,left:40});
+  status.textContent=points.length?'사진 위치 '+points.length+'곳 · 핀을 누르면 장소가 표시돼요.':'이 일차에는 저장된 사진 좌표가 없어요.';
+}
+window.addEventListener('hashchange',()=>{
+ try{config=JSON.parse(decodeURIComponent(location.hash.slice(1)));}catch{return;}
+ if(!map||config.picker)return;
+ const points=(config.points||[]).filter(p=>Number.isFinite(p.latitude)&&Math.abs(p.latitude)<=90&&Number.isFinite(p.longitude)&&Math.abs(p.longitude)<=180);
+ showPoints(points);
+});
 window.initMap=()=>{
  clearTimeout(timer);
  const points=(config.points||[]).filter(p=>Number.isFinite(p.latitude)&&Math.abs(p.latitude)<=90&&Number.isFinite(p.longitude)&&Math.abs(p.longitude)<=180);
@@ -31,12 +51,7 @@ window.initMap=()=>{
    });
   });
  }else{
-  const bounds=new naver.maps.LatLngBounds();
-  const path=[];
-  for(const [index,p] of points.entries()){const pos=new naver.maps.LatLng(p.latitude,p.longitude);bounds.extend(pos);path.push(pos);const pin=new naver.maps.Marker({position:pos,map,title:(index+1)+'. '+(p.place||p.address||'사진 위치'),icon:{content:'<div style="background:#245b7a;color:white;border:2px solid white;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-weight:bold">'+(index+1)+'</div>',anchor:new naver.maps.Point(16,16)}});naver.maps.Event.addListener(pin,'click',()=>{status.textContent=[(index+1)+'번',p.time,p.place||p.address||'사진 위치'].filter(Boolean).join(' · ');});}
-  if(path.length>1)new naver.maps.Polyline({map,path,strokeColor:'#245b7a',strokeWeight:4,strokeOpacity:0.8});
-  if(points.length>1)map.fitBounds(bounds,{top:40,right:40,bottom:40,left:40});
-  status.textContent=points.length?'사진 위치 '+points.length+'곳 · 핀을 누르면 장소가 표시돼요.':'이 일차에는 저장된 사진 좌표가 없어요.';
+  showPoints(points);
  }
 };
 document.getElementById('query').oninput=()=>{sequence++;select.disabled=true;document.getElementById('results').replaceChildren();};

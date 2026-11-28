@@ -1,10 +1,10 @@
-import { dayBlocks } from '../diary-document';
-import DiaryMap from '../../lounge/DiaryMap';
-import { dayMapPoints } from '../../maps/naver-map';
 import { Image } from 'expo-image';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import DiaryMap from '../../lounge/DiaryMap';
 import { photoSource, type Day, type Post } from '../../lounge/store';
 import { Avatar, C, S } from '../../lounge/ui';
+import { dayMapPoints } from '../../maps/naver-map';
+import { dayBlocks } from '../diary-document';
 
 export function DayTabs({
   count,

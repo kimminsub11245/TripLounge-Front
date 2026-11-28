@@ -39,6 +39,8 @@ function updateSession(next: Session | null) {
 async function authReply<T>(response: Response): Promise<T> {
   if (response.status === 204) return undefined as T;
   const reply = await response.json();
+  if (__DEV__ && !response.ok)
+    console.info('[auth] 서버 오류:', response.status, reply.error?.code, reply.error?.message);
   if (!response.ok)
     throw Object.assign(
       new Error(reply.error?.message || '로그인 요청에 실패했어요.'),
@@ -69,7 +71,7 @@ async function authRequest<T>(
   return authReply<T>(
     await fetch(backendUrl + path, {
       method,
-      credentials: 'include',
+      credentials: Platform.OS === 'web' ? 'include' : 'omit',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(20000),
@@ -171,8 +173,9 @@ export async function signIn(provider: 'google' | 'kakao' | 'apple') {
     return false;
   }
   checkBackendUrl();
+  if (__DEV__) console.info('[auth] 로그인 시작:', backendUrl);
   const response = await fetch(`${backendUrl}/auth/oauth/${provider}`, {
-    credentials: 'include',
+    credentials: 'omit',
     signal: AbortSignal.timeout(20000),
   });
   const { url } = await authReply<{ url: string }>(response);
@@ -180,6 +183,8 @@ export async function signIn(provider: 'google' | 'kakao' | 'apple') {
   const cookie = response.headers
     .get('set-cookie')
     ?.match(/trip_lounge_oauth=[^;,]+/)?.[0];
+  if (__DEV__)
+    console.info('[auth] 인증 쿠키 수신:', Boolean(cookie));
   if (!cookie)
     throw new Error(
       '로그인 인증 쿠키를 받지 못했어요. 서버 응답을 확인해 주세요.',
@@ -235,6 +240,12 @@ export function completeSignIn(code: string): Promise<void> {
       throw new Error(
         '로그인을 시작한 정보가 없어요. 앱에서 다시 로그인해 주세요.',
       );
+    if (__DEV__)
+      console.info('[auth] 인증 코드 교환:', {
+        backendUrl,
+        hasCode: Boolean(code),
+        hasCookie: Boolean(pending.cookie),
+      });
     const next = await authRequest<Session & { refreshToken: string }>(
       '/auth/sessions',
       { code },

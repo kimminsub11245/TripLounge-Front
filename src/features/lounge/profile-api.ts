@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { File } from 'expo-file-system';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { apiRequest } from '../auth/session';
 
@@ -23,11 +24,7 @@ export async function uploadAvatar(asset: ImagePickerAsset) {
     const image = asset.file || (await (await fetch(asset.uri)).blob());
     form.append('image', image, asset.fileName || 'avatar.jpg');
   } else {
-    form.append('image', {
-      uri: asset.uri,
-      name: asset.fileName || 'avatar.jpg',
-      type: asset.mimeType || 'image/jpeg',
-    } as unknown as Blob);
+    form.append('image', new File(asset.uri), asset.fileName || 'avatar.jpg');
   }
   return apiRequest<{ id: string; avatar_url: string }>(
     '/users/me/avatar',
