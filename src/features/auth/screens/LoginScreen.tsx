@@ -1,7 +1,7 @@
 import { TripTheme } from '@/constants/triplounge';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Platform,
@@ -12,7 +12,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from '@/components/safe-area';
-import { getAuthConfig, resetSignIn, signIn } from '../session';
+import { useLounge } from '@/features/lounge/store';
+import { getAuthConfig, resetSignIn, signIn, useSession } from '../session';
 
 // Temporary scenic images. Replace these sources when the final welcome artwork arrives.
 const scenery = {
@@ -36,6 +37,8 @@ const providers = [
 ] as const;
 
 export default function LoginScreen() {
+  const session = useSession();
+  const { sessionRestore, retrySessionRestore } = useLounge();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [appleEnabled, setAppleEnabled] = useState(false);
@@ -58,7 +61,7 @@ export default function LoginScreen() {
     setError('');
     resetSignIn();
     try {
-      if (await signIn(provider)) router.replace('/home');
+      await signIn(provider);
     } catch (e) {
       setError(
         e instanceof Error ? e.message : '로그인 서버에 연결하지 못했어요.',
@@ -67,6 +70,10 @@ export default function LoginScreen() {
       setBusy(false);
     }
   };
+  const restoring = Platform.OS !== 'web' && sessionRestore === 'loading';
+  const restoreFailed = Platform.OS !== 'web' && sessionRestore === 'failed';
+  if (Platform.OS !== 'web' && session) return <Redirect href="/home" />;
+
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView
@@ -106,7 +113,16 @@ export default function LoginScreen() {
             <View style={styles.curve} />
           </View>
           <View style={styles.actions}>
-            {providers
+            {restoreFailed ? (
+              <Pressable
+                accessibilityRole="button"
+                style={styles.social}
+                onPress={retrySessionRestore}
+              >
+                <Text style={styles.buttonText}>다시 연결하기</Text>
+              </Pressable>
+            ) : null}
+            {!restoring && !restoreFailed && providers
               .filter((provider) => provider.id !== 'apple' || appleEnabled)
               .map((provider) => (
                 <Pressable
@@ -139,9 +155,13 @@ export default function LoginScreen() {
               </Text>
             ) : null}
             <Text style={styles.terms}>
-              {busy
-                ? '로그인 진행 중…'
-                : '소셜 계정으로 로그인해 여행을 기록해 보세요.'}
+              {restoring
+                ? '저장된 로그인 확인 중…'
+                : restoreFailed
+                  ? '서버에 연결하지 못했어요.'
+                  : busy
+                    ? '로그인 진행 중…'
+                    : '소셜 계정으로 로그인해 여행을 기록해 보세요.'}
             </Text>
           </View>
         </View>

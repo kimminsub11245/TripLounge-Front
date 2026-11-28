@@ -498,6 +498,8 @@ const Context = createContext<{
   state: LoungeState;
   dispatch: React.Dispatch<Action>;
   serverError: string;
+  sessionRestore: 'loading' | 'ready' | 'failed';
+  retrySessionRestore: () => void;
   retryConnection: () => Promise<void>;
   loadPost: (id: string) => Promise<void>;
   loadFriends: () => Promise<void>;
@@ -516,14 +518,24 @@ export function LoungeProvider({ children }: { children: ReactNode }) {
   const session = useSession();
   const userId = session?.user.id;
   const [serverError, setServerError] = useState('');
+  const [sessionRestore, setSessionRestore] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const restoreSavedSession = useCallback(() => {
+    void restoreSession().then(
+      () => setSessionRestore('ready'),
+      (error) => {
+        setServerError(error instanceof Error ? error.message : '서버 연결 실패');
+        setSessionRestore('failed');
+      },
+    );
+  }, []);
   useEffect(() => {
     if (
       typeof window !== 'undefined' &&
       window.location?.pathname === '/auth/callback'
     )
       return;
-    void restoreSession().catch((e) => setServerError(e.message));
-  }, []);
+    restoreSavedSession();
+  }, [restoreSavedSession]);
   const account = useRef(userId);
   useEffect(() => {
     account.current = userId;
@@ -609,6 +621,11 @@ export function LoungeProvider({ children }: { children: ReactNode }) {
         state,
         dispatch,
         serverError,
+        sessionRestore,
+        retrySessionRestore: () => {
+          setSessionRestore('loading');
+          restoreSavedSession();
+        },
         retryConnection,
         loadPost,
         loadNotices,
