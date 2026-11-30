@@ -24,6 +24,7 @@ import * as ImagePicker from 'expo-image-picker';
 import {
   Alert,
   KeyboardAvoidingView,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -123,6 +124,12 @@ export function CreateScreen() {
   const [error, setError] = useState('');
   const [photoMenu, setPhotoMenu] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   useEffect(() => {
     if (step === 'mates')
       void loadFriends().catch((e) => setError(e.message));
@@ -139,12 +146,7 @@ export function CreateScreen() {
     });
   const update = (next: Post) => dispatch({ type: 'draft', draft: next });
   const updateDay = (fields: Partial<Day>) =>
-    update({
-      ...draft,
-      days: draft.days.map((d, i) =>
-        i === day ? { ...d, ...fields } : d,
-      ),
-    });
+    dispatch({ type: 'draft-day', day, fields });
   const pickPhotos = async () => {
     if (busy.current) return;
     busy.current = true;
@@ -353,9 +355,7 @@ export function CreateScreen() {
         image={photoSource(photo)}
         initial={current.photoDetails?.[photo]}
         onSave={(info) =>
-          updateDay({
-            photoDetails: { ...current.photoDetails, [photo]: info },
-          })
+          dispatch({ type: 'photo-details', day, photo, info })
         }
       />
     );
@@ -365,7 +365,7 @@ export function CreateScreen() {
   if (step === 'editor')
     return (
       <SafeAreaView
-        edges={['top', 'bottom', 'left', 'right']}
+        edges={['top', 'left', 'right']}
         style={S.screen}
       >
         <KeyboardAvoidingView
@@ -433,6 +433,7 @@ export function CreateScreen() {
               />
             </View>
           </View>
+          <SafeAreaView edges={keyboardVisible ? [] : ['bottom']} style={{ backgroundColor: 'white' }} />
         </KeyboardAvoidingView>
         {photoMenu !== null && (
           <Sheet title="사진 관리" onClose={() => setPhotoMenu(null)}>

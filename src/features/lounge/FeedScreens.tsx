@@ -2,7 +2,8 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState, useEffect } from 'react';
 import { useSession } from '../auth/session';
-import { getPosts } from './post-api';
+import { getPosts, getPopularPosts } from './post-api';
+import { postCreatedLabel } from '../diary/post-date';
 import {
   ActivityIndicator,
   FlatList,
@@ -66,7 +67,8 @@ export function TravelCard({
             <Text style={F.cardTitle} numberOfLines={2}>
               {post.title}
             </Text>
-            <Text style={S.small}>{post.startDate}</Text>
+            <Text style={S.small}>{postCreatedLabel(post.createdAt)}</Text>
+            <Text style={S.small}>여행 {post.startDate} – {post.endDate}</Text>
             <Text style={S.small}>
               사진 {pictures.length}장 · 메이트 {post.mates.length}명
             </Text>
@@ -127,9 +129,12 @@ export function TravelCard({
           <Text style={[F.cardTitle, { marginTop: 13, marginBottom: 8 }]}>
             {post.title}
           </Text>
+          <Text style={[S.small, { marginBottom: 8 }]}>
+            {postCreatedLabel(post.createdAt)}
+          </Text>
           <View style={[S.row, { justifyContent: 'space-between' }]}>
             <Text style={S.small}>
-              {post.startDate} – {post.endDate}
+              여행 {post.startDate} – {post.endDate}
             </Text>
             <View style={S.row}>
               <Icon name="heart-outline" size={14} color={C.muted} />
@@ -179,6 +184,7 @@ function Feed({ mine = false }: { mine?: boolean }) {
   const userId = session?.user.id;
   const [feed, setFeed] = useState({
     userId: '',
+    sort: 'recent',
     posts: [] as Post[],
     total: 0,
     page: 0,
@@ -187,6 +193,7 @@ function Feed({ mine = false }: { mine?: boolean }) {
   });
   const request = useRef(0);
   const pending = useRef(false);
+  const total = useRef(0);
   const loadPage = useCallback(
     async (page: number, append = false) => {
       if (!userId || (append && pending.current)) return;
@@ -195,17 +202,25 @@ function Feed({ mine = false }: { mine?: boolean }) {
       setFeed((previous) => ({
         ...previous,
         userId,
-        posts: previous.userId === userId ? previous.posts : [],
-        total: previous.userId === userId ? previous.total : 0,
-        page: previous.userId === userId ? previous.page : 0,
+        sort,
+        posts: append && previous.userId === userId && previous.sort === sort ? previous.posts : [],
+        total: append && previous.userId === userId && previous.sort === sort ? previous.total : 0,
+        page: append && previous.userId === userId && previous.sort === sort ? previous.page : 0,
         loading: true,
         error: '',
       }));
       try {
-        const next = await getPosts(mine ? 'ME' : 'ALL', page, userId);
+        const next = sort === 'likes'
+          ? await getPopularPosts(mine ? 'ME' : 'ALL', userId, () => ticket === request.current)
+          : await getPosts(mine ? 'ME' : 'ALL', page, userId, '', {
+              oldest: sort === 'oldest',
+              total: append ? total.current : undefined,
+            });
         if (ticket !== request.current) return;
+        total.current = next.total;
         setFeed((previous) => ({
           userId,
+          sort,
           total: next.total,
           page,
           loading: false,
@@ -235,7 +250,7 @@ function Feed({ mine = false }: { mine?: boolean }) {
         if (ticket === request.current) pending.current = false;
       }
     },
-    [dispatch, mine, userId],
+    [dispatch, mine, sort, userId],
   );
   useFocusEffect(
     useCallback(() => {
@@ -243,6 +258,7 @@ function Feed({ mine = false }: { mine?: boolean }) {
       else
         setFeed({
           userId: '',
+          sort,
           posts: [],
           total: 0,
           page: 0,
@@ -253,21 +269,11 @@ function Feed({ mine = false }: { mine?: boolean }) {
         request.current++;
         pending.current = false;
       };
-    }, [loadPage, userId]),
+    }, [loadPage, sort, userId]),
   );
-  const available =
-    feed.userId !== userId
-      ? []
-      : feed.page > 0
-        ? feed.posts
-        : state.posts.filter((post) => !mine || post.owner === 'me');
-  const items = (userId ? available : [])
-    .slice()
-    .sort((a, b) =>
-      sort === 'oldest'
-        ? (a.startDate || '').localeCompare(b.startDate || '')
-        : (b.startDate || '').localeCompare(a.startDate || ''),
-    );
+  const items = userId && feed.userId === userId && feed.sort === sort
+    ? feed.posts
+    : [];
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={S.screen}>
       <Header />
@@ -276,7 +282,7 @@ function Feed({ mine = false }: { mine?: boolean }) {
         refreshing={feed.loading && items.length > 0}
         onRefresh={() => void loadPage(1)}
         onEndReached={() => {
-          if (!feed.loading && !feed.error && items.length < feed.total)
+          if (feed.sort === sort && feed.page > 0 && !feed.loading && !feed.error && items.length < feed.total)
             void loadPage(feed.page + 1, true);
         }}
         onEndReachedThreshold={0.4}
@@ -355,6 +361,7 @@ function Feed({ mine = false }: { mine?: boolean }) {
                 {[
                   ['recent', '최신순'],
                   ['oldest', '오래된순'],
+                  ['likes', '좋아요순'],
                 ].map(([key, label]) => (
                   <Pressable
                     key={key}

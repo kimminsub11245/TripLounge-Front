@@ -47,6 +47,8 @@ export function uploadPostPhoto(uri: string): Promise<UploadedPhoto> {
 }
 type FeedPost = {
   id: number;
+  created_at?: string | null;
+  createdAt?: string | null;
   user_id: string;
   title: string | null;
   start_date: string;
@@ -66,10 +68,25 @@ export async function getPosts(
   page: number,
   userId: string,
   query = '',
+  options: { oldest?: boolean; total?: number } = {},
 ) {
-  const feed = await apiRequest<{ items: FeedPost[]; total: number }>(
-    `/posts?scope=${scope}&sort=LATEST&page=${page}&limit=20${query ? `&q=${encodeURIComponent(query)}` : ''}`,
+  const readPage = (number: number) => apiRequest<{ items: FeedPost[]; total: number }>(
+    `/posts?scope=${scope}&sort=LATEST&page=${number}&limit=20${query ? `&q=${encodeURIComponent(query)}` : ''}`,
   );
+  let feed: { items: FeedPost[]; total: number };
+  if (options.oldest) {
+    // The API supports LATEST only. Read its pages from the end for oldest first.
+    const first = options.total === undefined ? await readPage(1) : undefined;
+    const total = options.total ?? first!.total;
+    const lastPage = Math.max(1, Math.ceil(total / 20));
+    const serverPage = lastPage - page + 1;
+    const result = serverPage < 1
+      ? { items: [], total }
+      : serverPage === 1 && first ? first : await readPage(serverPage);
+    feed = { items: result.items.slice().reverse(), total };
+  } else {
+    feed = await readPage(page);
+  }
   const posts = feed.items.map((item) => {
     const pictures = item.preview_images?.length
       ? item.preview_images
@@ -79,6 +96,7 @@ export async function getPosts(
     const post = readPost(
       {
         id: item.id,
+        created_at: item.created_at ?? item.createdAt,
         user_id: item.user_id,
         start_date: item.start_date,
         end_date: item.end_date,
@@ -109,6 +127,30 @@ export async function getPosts(
     };
   });
   return { posts, total: feed.total };
+}
+
+export async function getPopularPosts(
+  scope: 'ALL' | 'ME',
+  userId: string,
+  isCurrent: () => boolean = () => true,
+) {
+  const first = await getPosts(scope, 1, userId);
+  const posts = first.posts.slice();
+  const pages = Math.ceil(first.total / 20);
+  // Compare the whole feed; only two page requests run at a time.
+  for (let page = 2; page <= pages; page += 2) {
+    if (!isCurrent()) throw new Error('목록 조회를 취소했어요.');
+    const batch = await Promise.all(
+      Array.from({ length: Math.min(2, pages - page + 1) }, (_, offset) =>
+        getPosts(scope, page + offset, userId),
+      ),
+    );
+    for (const result of batch) posts.push(...result.posts);
+  }
+  if (!isCurrent()) throw new Error('목록 조회를 취소했어요.');
+  const unique = Array.from(new Map(posts.map((post) => [post.id, post])).values());
+  unique.sort((a, b) => b.likes - a.likes);
+  return { posts: unique, total: unique.length };
 }
 
 export async function getPost(id: string, userId: string) {
@@ -203,7 +245,7 @@ export async function savePost(draft: Post, userId: string) {
     memberIds: draft.memberIds || [],
     days,
   };
-  const saved = await apiRequest<{ id: number }>(
+  const saved = await apiRequest<{ id: number; created_at?: string; createdAt?: string }>(
     draft.id ? `/posts/${draft.id}` : '/posts',
     draft.id ? 'PATCH' : 'POST',
     payload,
@@ -211,6 +253,7 @@ export async function savePost(draft: Post, userId: string) {
   const post = readPost(
     {
       id: saved.id,
+      created_at: saved.created_at ?? saved.createdAt ?? draft.createdAt,
       user_id: userId,
       start_date: payload.startDate,
       end_date: payload.endDate,

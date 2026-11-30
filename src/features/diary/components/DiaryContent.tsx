@@ -5,6 +5,7 @@ import { photoSource, type Day, type Post } from '../../lounge/store';
 import { Avatar, C, S } from '../../lounge/ui';
 import { dayMapPoints } from '../../maps/naver-map';
 import { dayBlocks } from '../diary-document';
+import { postCreatedLabel } from '../post-date';
 
 export function DayTabs({
   count,
@@ -64,14 +65,17 @@ export function DiaryContent({
   return (
     <>
       <Text style={S.small}>
-        {day.date || post.startDate} · {post.city}
+        여행 {day.date || post.startDate} · {post.city}
       </Text>
       <Text accessibilityRole="header" style={S.noteTitle}>
         {day.title || post.title}
       </Text>
       <View style={[S.row, { marginBottom: 22 }]}>
         <Avatar name={author} uri={avatarUrl} />
-        <Text style={S.small}>{author} · 여행 기록</Text>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={S.small}>{author} · 여행 기록</Text>
+          <Text style={S.small}>{postCreatedLabel(post.createdAt)}</Text>
+        </View>
       </View>
       {dayBlocks(day).map((block, index) => {
         if (block.type === 'text')

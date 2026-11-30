@@ -8,6 +8,8 @@ export const visibility = {
   비공개: 'PRIVATE',
 } as const;
 export type StoredPost = {
+  created_at?: string | null;
+  createdAt?: string | null;
   author?: { nickname: string; avatar_url?: string | null } | null;
   id: number;
   user_id: string;
@@ -96,6 +98,7 @@ export function readPost(post: StoredPost, userId: string): Post {
     });
   return {
     id: String(post.id),
+    createdAt: post.created_at ?? post.createdAt ?? undefined,
     owner: post.user_id === userId ? 'me' : post.user_id,
     author:
       post.author?.nickname ||

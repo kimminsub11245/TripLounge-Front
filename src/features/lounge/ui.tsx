@@ -3,17 +3,21 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import {
   useCallback,
+  useEffect,
   useState,
   type ComponentProps,
   type ReactNode,
 } from 'react';
 import {
+  Animated,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from '@/components/safe-area';
 import { useLounge } from './store';
@@ -214,14 +218,33 @@ export function Sheet({
   children: ReactNode;
   onClose: () => void;
 }) {
+  const [progress] = useState(() => new Animated.Value(0));
+  const { height } = useWindowDimensions();
+  useEffect(() => () => progress.stopAnimation(), [progress]);
   return (
-    <Modal transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+      onShow={() => {
+        progress.setValue(0);
+        Animated.timing(progress, {
+          toValue: 1,
+          duration: 280,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+      }}
+    >
       <View style={S.shade}>
-        <Pressable
-          accessibilityLabel="닫기"
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-        />
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#22354666', opacity: progress }]}>
+          <Pressable
+            accessibilityLabel="닫기"
+            accessibilityRole="button"
+            style={StyleSheet.absoluteFill}
+            onPress={onClose}
+          />
+        </Animated.View>
+        <Animated.View style={{ transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }] }}>
         <SafeAreaView edges={['bottom']} style={S.sheet}>
           <View style={S.handle} />
           <View
@@ -237,6 +260,7 @@ export function Sheet({
           </View>
           {children}
         </SafeAreaView>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -381,7 +405,7 @@ export const S = StyleSheet.create({
     borderColor: C.line,
     gap: 10,
   },
-  shade: { flex: 1, backgroundColor: '#22354666', justifyContent: 'flex-end' },
+  shade: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,

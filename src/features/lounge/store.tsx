@@ -54,6 +54,7 @@ export type Day = {
 };
 export type Post = {
   id: string;
+  createdAt?: string;
   startDate?: string;
   endDate?: string;
   memberIds?: string[];
@@ -276,6 +277,8 @@ export type Action =
     }
   | { type: 'remove-friend'; name: string }
   | { type: 'draft'; draft: Post }
+  | { type: 'draft-day'; day: number; fields: Partial<Day> }
+  | { type: 'photo-details'; day: number; photo: number | string; info: PhotoDetails }
   | { type: 'recent'; values: string[] }
   | { type: 'toggle-notification'; index: number };
 export function loungeReducer(s: LoungeState, a: Action): LoungeState {
@@ -478,6 +481,38 @@ export function loungeReducer(s: LoungeState, a: Action): LoungeState {
                   photoDetails: { ...d.photoDetails, [a.photo]: a.info },
                 }
               : d,
+          ),
+        },
+      };
+    case 'draft-day':
+      return {
+        ...s,
+        draft: {
+          ...s.draft,
+          days: s.draft.days.map((d, i) =>
+            i === a.day ? {
+              ...d,
+              ...a.fields,
+              photoDetails: a.fields.photoDetails
+                ? { ...d.photoDetails, ...a.fields.photoDetails }
+                : d.photoDetails,
+            } : d,
+          ),
+        },
+      };
+    case 'photo-details':
+      return {
+        ...s,
+        draft: {
+          ...s.draft,
+          days: s.draft.days.map((d, i) =>
+            i === a.day && d.photos.includes(a.photo) ? {
+              ...d,
+              photoDetails: {
+                ...d.photoDetails,
+                [a.photo]: { ...d.photoDetails?.[a.photo], ...a.info },
+              },
+            } : d,
           ),
         },
       };
