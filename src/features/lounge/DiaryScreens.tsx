@@ -15,6 +15,7 @@ import {
 } from './post-api';
 import { TripDates } from './TripDates';
 import { readPhotoMetadata } from './photo-metadata';
+import { requestPhotoMetadataAccess, readSelectedPhotoMetadata } from './photo-library';
 import { PhotoInfo } from './PhotoInfo';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -156,12 +157,14 @@ export function CreateScreen() {
         );
         return;
       }
+      const canReadLocation = await requestPhotoMetadataAccess();
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsMultipleSelection: true,
         selectionLimit: remaining,
         quality: 1,
         exif: true,
+        legacy: Platform.OS === 'android',
       });
       if (result.canceled) return;
       const assets = result.assets.slice(0, remaining);
@@ -190,7 +193,7 @@ export function CreateScreen() {
       });
       void (async () => {
         for (const asset of assets) {
-          const meta = readPhotoMetadata(asset.exif);
+          const meta = await readSelectedPhotoMetadata(asset, canReadLocation);
           try {
             const photo = await uploadPostPhoto(asset.uri);
             const latitude = photo.latitude ?? meta.gps?.latitude,
@@ -225,7 +228,9 @@ export function CreateScreen() {
                   ? '사진 GPS로 네이버 주소를 찾았어요.'
                   : hasGps
                     ? '사진 좌표를 찾았어요. 주소는 지도에서 확인해 주세요.'
-                    : '사진 GPS가 없어요. 주소를 검색하거나 지도에서 선택해 주세요.',
+                    : !canReadLocation
+                      ? '사진 위치 정보 접근이 허용되지 않았어요. 주소를 검색하거나 지도에서 선택해 주세요.'
+                      : '사진 위치 정보를 읽지 못했어요. 주소를 검색하거나 지도에서 선택해 주세요.',
               },
             });
           } catch (e) {

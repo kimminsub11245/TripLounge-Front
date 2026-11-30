@@ -9,7 +9,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/images/brand/app-icon.png",
-      "bundleIdentifier": "com.triplounge.app"
+      "bundleIdentifier": "com.triplounge.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -30,6 +33,15 @@
           "photosPermission": "여행일기에 첨부할 사진을 선택합니다.",
           "cameraPermission": false,
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "여행일기에 첨부할 사진을 선택합니다.",
+          "savePhotosPermission": false,
+          "isAccessMediaLocationEnabled": true,
+          "granularPermissions": ["photo"]
         }
       ],
       "expo-router",
