@@ -54,6 +54,7 @@ export type Day = {
 };
 export type Post = {
   id: string;
+  draftKey?: string;
   createdAt?: string;
   startDate?: string;
   endDate?: string;
@@ -122,6 +123,7 @@ const jinju = [
 ];
 export const makeDraft = (): Post => ({
   id: '',
+  draftKey: `${Date.now()}-${Math.random()}`,
   owner: 'me',
   author: '민섭',
   title: '',
@@ -248,6 +250,7 @@ export type Action =
       day: number;
       photo: string;
       info: PhotoDetails;
+      draftKey?: string;
     }
   | { type: 'server-posts'; posts: Post[] }
   | { type: 'saved'; post: Post }
@@ -278,6 +281,9 @@ export type Action =
   | { type: 'remove-friend'; name: string }
   | { type: 'draft'; draft: Post }
   | { type: 'draft-day'; day: number; fields: Partial<Day> }
+  | { type: 'draft-editor'; day: number; blocks: DiaryBlock[]; visiblePhotos?: Day['photos']; draftKey: string }
+  | { type: 'photo-remove'; day: number; photo: number | string }
+  | { type: 'photos-add'; day: number; photos: (number | string)[]; details: Record<string, PhotoDetails>; draftKey: string }
   | { type: 'photo-details'; day: number; photo: number | string; info: PhotoDetails }
   | { type: 'recent'; values: string[] }
   | { type: 'toggle-notification'; index: number };
@@ -467,7 +473,65 @@ export function loungeReducer(s: LoungeState, a: Action): LoungeState {
         ...s,
         friends: s.friends.filter((friend) => friend.name !== a.name),
       };
+    case 'photos-add': {
+      if (a.draftKey !== (s.draft.draftKey || s.draft.id)) return s;
+      return {
+        ...s,
+        draft: {
+          ...s.draft,
+          days: s.draft.days.map((d, i) => {
+            if (i !== a.day) return d;
+            const added = [...new Set(a.photos)]
+              .filter((photo) => !d.photos.includes(photo))
+              .slice(0, Math.max(0, 20 - d.photos.length));
+            const photoDetails = { ...d.photoDetails };
+            for (const photo of added) photoDetails[photo] = a.details[photo];
+            return { ...d, photos: [...d.photos, ...added], photoDetails };
+          }),
+        },
+      };
+    }
+    case 'draft-editor':
+      if (a.draftKey !== (s.draft.draftKey || s.draft.id)) return s;
+      return {
+        ...s,
+        draft: {
+          ...s.draft,
+          days: s.draft.days.map((d, i) => {
+            if (i !== a.day) return d;
+            // An editor may remove a photo it has seen, but may never restore one
+            // or remove a newly added photo that has not reached it yet.
+            const inDocument = new Set(a.blocks.flatMap((block) => block.type === 'photo' ? [block.photo] : []));
+            const photos = d.photos.filter((photo) => !a.visiblePhotos?.includes(photo) || inDocument.has(photo));
+            const photoDetails = { ...d.photoDetails };
+            for (const photo of d.photos) if (!photos.includes(photo)) delete photoDetails[photo];
+            const blocks = a.blocks.filter((block) => block.type !== 'photo' || photos.includes(block.photo));
+            const body = blocks.filter((block) => block.type === 'text')
+              .map((block) => block.runs.map((run) => run.text).join('')).join('\n');
+            return { ...d, blocks, body, photos, photoDetails };
+          }),
+        },
+      };
+    case 'photo-remove':
+      return {
+        ...s,
+        draft: {
+          ...s.draft,
+          days: s.draft.days.map((d, i) => {
+            if (i !== a.day) return d;
+            const photoDetails = { ...d.photoDetails };
+            delete photoDetails[a.photo];
+            return {
+              ...d,
+              photos: d.photos.filter((photo) => photo !== a.photo),
+              photoDetails,
+              blocks: d.blocks?.filter((block) => block.type !== 'photo' || block.photo !== a.photo),
+            };
+          }),
+        },
+      };
     case 'photo-location':
+      if (a.draftKey && a.draftKey !== (s.draft.draftKey || s.draft.id)) return s;
       return {
         ...s,
         draft: {

@@ -339,7 +339,7 @@ export function editorHtml(day: DiaryEditorProps['day']) {
         return blocks;
       }
       function changed() {
-        if (!composing) send({ type: "change", blocks: readBlocks() });
+        if (!composing) send({ type: "change", blocks: readBlocks(), visiblePhotos: knownPhotos.slice() });
       }
       function rememberSelection(collapse = false) {
         const selection = getSelection();

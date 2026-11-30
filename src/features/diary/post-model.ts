@@ -59,7 +59,7 @@ export function readPost(post: StoredPost, userId: string): Post {
                   hour12: false,
                 })
               : '',
-            takenAt: photo.taken_at,
+            takenAt: photo.taken_at || undefined,
             latitude: photo.latitude ?? undefined,
             longitude: photo.longitude ?? undefined,
           };

@@ -1,5 +1,4 @@
 import DiaryEditor from '../diary/DiaryEditor';
-import { documentBody } from '../diary/diary-document';
 import {
   DayTabs as Days,
   DiaryContent,
@@ -18,8 +17,8 @@ import { readPhotoMetadata } from './photo-metadata';
 import { requestPhotoMetadataAccess, readSelectedPhotoMetadata } from './photo-library';
 import { PhotoInfo } from './PhotoInfo';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
   Alert,
@@ -110,14 +109,17 @@ export function CreateScreen() {
     step: routeStep,
     day: routeDay,
     photo: routePhoto,
+    photoRef: routePhotoRef,
   } = useLocalSearchParams<{
     step?: string;
     day?: string;
     photo?: string;
+    photoRef?: string;
   }>();
   const step = routeStep || 'mates';
   const { state, dispatch, loadFriends } = useLounge();
   const draft = state.draft;
+  const draftKey = draft.draftKey || draft.id;
   const [selectedDay, setDay] = useState(Number(routeDay) || 0);
   const day = Math.min(selectedDay, draft.days.length - 1);
   const current = draft.days[day];
@@ -125,6 +127,11 @@ export function CreateScreen() {
   const [photoMenu, setPhotoMenu] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const focused = useRef(false);
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    return () => { focused.current = false; };
+  }, []));
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
@@ -142,6 +149,7 @@ export function CreateScreen() {
         step: next,
         day: String(day),
         photo: String(photoMenu ?? 0),
+        photoRef: String(current.photos[photoMenu ?? 0] ?? ''),
       },
     });
   const update = (next: Post) => dispatch({ type: 'draft', draft: next });
@@ -178,7 +186,7 @@ export function CreateScreen() {
         return;
       }
       assets.forEach(rememberUpload);
-      const details = { ...current.photoDetails };
+      const details: NonNullable<Day['photoDetails']> = {};
       for (const asset of assets) {
         const meta = readPhotoMetadata(asset.exif);
         details[asset.uri] = {
@@ -189,9 +197,10 @@ export function CreateScreen() {
             '사진을 업로드하고 촬영 위치를 확인하고 있어요…',
         };
       }
-      updateDay({
-        photos: [...current.photos, ...assets.map((asset) => asset.uri)],
-        photoDetails: details,
+      dispatch({
+        type: 'photos-add', day, draftKey,
+        photos: assets.map((asset) => asset.uri),
+        details,
       });
       void (async () => {
         for (const asset of assets) {
@@ -204,6 +213,7 @@ export function CreateScreen() {
               latitude !== undefined && longitude !== undefined;
             dispatch({
               type: 'photo-location',
+              draftKey,
               day,
               photo: asset.uri,
               info: {
@@ -232,12 +242,19 @@ export function CreateScreen() {
                     ? '사진 좌표를 찾았어요. 주소는 지도에서 확인해 주세요.'
                     : !canReadLocation
                       ? '사진 위치 정보 접근이 허용되지 않았어요. 주소를 검색하거나 지도에서 선택해 주세요.'
-                      : '사진 위치 정보를 읽지 못했어요. 주소를 검색하거나 지도에서 선택해 주세요.',
+                      : meta.locationIssue === 'original-missing'
+                        ? '선택한 사진의 원본을 찾지 못했어요. 기기에 저장된 원본 사진을 선택하거나 지도에서 위치를 지정해 주세요.'
+                        : meta.locationIssue === 'original-ambiguous'
+                          ? '같은 이름의 사진이 여러 장이라 원본을 확인하지 못했어요. 지도에서 위치를 지정해 주세요.'
+                          : meta.locationIssue === 'original-read-failed'
+                            ? '원본 사진에 접근하지 못했어요. 사진 접근 권한을 확인하거나 지도에서 위치를 지정해 주세요.'
+                            : '사진 위치 정보를 읽지 못했어요. 주소를 검색하거나 지도에서 선택해 주세요.',
               },
             });
           } catch (e) {
             dispatch({
               type: 'photo-location',
+              draftKey,
               day,
               photo: asset.uri,
               info: {
@@ -348,14 +365,21 @@ export function CreateScreen() {
       </Page>
     );
   if (step === 'photo-info') {
-    const photo = current.photos[Number(routePhoto) || 0] ?? 0;
+    const infoDay = Number(routeDay) || 0;
+    const infoCurrent = draft.days[infoDay];
+    const photo = routePhotoRef
+      ? infoCurrent?.photos.find((ref) => String(ref) === routePhotoRef)
+      : infoCurrent?.photos[Number(routePhoto) || 0];
+    if (photo === undefined)
+      return <Page title="사진 정보"><Text style={S.empty}>삭제되었거나 더 이상 작성 중인 일기에 없는 사진이에요.</Text></Page>;
     return (
       <PhotoInfo
-        date={dateLabel}
+        key={`${draft.draftKey || draft.id}-${infoDay}-${photo}`}
+        date={infoCurrent.date || draft.startDate || ''}
         image={photoSource(photo)}
-        initial={current.photoDetails?.[photo]}
+        initial={infoCurrent.photoDetails?.[photo]}
         onSave={(info) =>
-          dispatch({ type: 'photo-details', day, photo, info })
+          dispatch({ type: 'photo-details', day: infoDay, photo, info })
         }
       />
     );
@@ -417,17 +441,12 @@ export function CreateScreen() {
               }}
             >
               <DiaryEditor
-                key={`${draft.id || 'draft'}-${day}`}
+                key={`${draft.draftKey || draft.id}-${day}`}
                 day={current}
-                onChange={(blocks) =>
-                  updateDay({
-                    blocks,
-                    body: documentBody(blocks),
-                    photos: blocks
-                      .filter((block) => block.type === 'photo')
-                      .map((block) => block.photo),
-                  })
-                }
+                onChange={(blocks, visiblePhotos) => {
+                  if (focused.current)
+                    dispatch({ type: 'draft-editor', day, blocks, visiblePhotos, draftKey });
+                }}
                 onAddPhoto={pickPhotos}
                 onPhoto={setPhotoMenu}
               />
@@ -449,16 +468,7 @@ export function CreateScreen() {
               label="본문에서 사진 빼기"
               danger
               onPress={() => {
-                updateDay({
-                  photos: current.photos.filter(
-                    (_, i) => i !== photoMenu,
-                  ),
-                  blocks: current.blocks?.filter(
-                    (block) =>
-                      block.type !== 'photo' ||
-                      block.photo !== current.photos[photoMenu],
-                  ),
-                });
+                dispatch({ type: 'photo-remove', day, photo: current.photos[photoMenu] });
                 setPhotoMenu(null);
               }}
             />

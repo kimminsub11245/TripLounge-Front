@@ -13,6 +13,12 @@ type UploadedPhoto = {
   longitude?: number;
   address?: string | null;
 };
+// Database timestamps can contain +00:00; the write API accepts UTC ISO strings.
+function utcTimestamp(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
+}
 const uploadedPhotos = new Map<string, UploadedPhoto>();
 const uploadingPhotos = new Map<string, Promise<UploadedPhoto>>();
 const selected = new Map<string, ImagePickerAsset>();
@@ -183,7 +189,7 @@ export async function savePost(draft: Post, userId: string) {
       const info = day.photoDetails?.[ref];
       const manual = info?.locationSource === 'manual';
       const photoDate = day.date || draft.startDate;
-      const recordedAt = info?.takenAt || uploaded?.takenAt;
+      const recordedAt = utcTimestamp(info?.takenAt || uploaded?.takenAt);
       const recordedTime = recordedAt
         ? new Date(recordedAt).toLocaleTimeString('ko-KR', {
             hour: '2-digit',
@@ -208,6 +214,8 @@ export async function savePost(draft: Post, userId: string) {
           info?.longitude ?? (manual ? null : uploaded?.longitude) ?? null,
         orderIndex,
       });
+      if ((info?.place?.length || 0) > 255 || (photos.at(-1)?.address?.length || 0) > 255)
+        throw new Error(`${index + 1}일차 사진 ${orderIndex + 1}의 장소·주소는 255자 이내로 입력해 주세요.`);
     }
     days.push({
       dayNumber: index + 1,
