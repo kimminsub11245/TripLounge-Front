@@ -12,8 +12,9 @@ export type DiaryBlock =
   | { type: 'photo'; photo: string | number };
 
 export function dayBlocks(day: Day): DiaryBlock[] {
-  return (
-    day.blocks || [
+  const blocks: DiaryBlock[] = day.blocks
+    ? day.blocks.filter((block) => block.type !== 'photo' || day.photos.includes(block.photo))
+    : [
       {
         type: 'text',
         runs: [
@@ -26,9 +27,9 @@ export function dayBlocks(day: Day): DiaryBlock[] {
           },
         ],
       },
-      ...day.photos.map((photo) => ({ type: 'photo' as const, photo })),
-    ]
-  );
+    ];
+  const present = new Set(blocks.flatMap((block) => block.type === 'photo' ? [block.photo] : []));
+  return [...blocks, ...day.photos.filter((photo) => !present.has(photo)).map((photo) => ({ type: 'photo' as const, photo }))];
 }
 
 export function documentBody(blocks: DiaryBlock[]) {
@@ -40,7 +41,7 @@ export function documentBody(blocks: DiaryBlock[]) {
 
 export type DiaryEditorProps = {
   day: Day;
-  onChange: (blocks: DiaryBlock[]) => void;
+  onChange: (blocks: DiaryBlock[], visiblePhotos?: Day['photos']) => void;
   onAddPhoto: () => void;
   onPhoto: (index: number) => void;
 };

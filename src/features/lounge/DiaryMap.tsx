@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import {
   mapUrl,
+  isMapMessageSource,
   selectedLocation,
   type NaverMapProps,
 } from '../maps/naver-map';
@@ -45,7 +46,7 @@ export default function DiaryMap({
       onHttpError={() => setFailed(true)}
       startInLoadingState
       onMessage={(event) => {
-        if (event.nativeEvent.url.split('#')[0] !== uri.split('#')[0]) return;
+        if (!isMapMessageSource(event.nativeEvent.url, uri)) return;
         let message: unknown;
         try {
           message = JSON.parse(event.nativeEvent.data);

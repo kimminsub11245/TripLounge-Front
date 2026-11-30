@@ -17,6 +17,19 @@ export function mapUrl(base: string, points: MapPoint[], picker = false) {
   if (!base || !key) return '';
   return `${base.replace(/\/$/, '')}/naver-map.html#${encodeURIComponent(JSON.stringify({ key, points, picker }))}`;
 }
+export function isMapMessageSource(source: unknown, mapPage: string): boolean {
+  if (typeof source !== 'string') return false;
+  try {
+    const actual = new URL(source), expected = new URL(mapPage);
+    if (actual.origin !== expected.origin || actual.username || actual.password) return false;
+    // Android WEB_MESSAGE_LISTENER sends sourceOrigin only. The legacy Android
+    // bridge and iOS send the full document URL. Accept both, on this origin only.
+    return (actual.pathname === '/' && !actual.search) ||
+      (actual.pathname === expected.pathname && actual.search === expected.search);
+  } catch {
+    return false;
+  }
+}
 export function selectedLocation(message: unknown, type = 'triplounge-location'): MapPoint | null {
   if (
     !message ||

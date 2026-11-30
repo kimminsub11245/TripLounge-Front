@@ -41,7 +41,7 @@ export default function DiaryEditor({
         const message = JSON.parse(event.nativeEvent.data);
         if (message.source !== 'diary-editor') return;
         if (message.type === 'ready') sync();
-        if (message.type === 'change') onChange(message.blocks);
+        if (message.type === 'change') onChange(message.blocks, message.visiblePhotos);
         if (message.type === 'add-photo') onAddPhoto();
         if (message.type === 'dismiss-keyboard') Keyboard.dismiss();
         if (message.type === 'photo')

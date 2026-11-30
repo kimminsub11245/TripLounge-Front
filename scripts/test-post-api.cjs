@@ -22,6 +22,31 @@ function adapter(request,fetchResponse=fetch,env={}){
  return {...load('src/features/lounge/post-api.ts'),...load('src/features/share/share-api.ts')};
 }
 const row={id:42,user_id:'owner',start_date:'2026-10-19',end_date:'2026-10-19',visibility:'PRIVATE',post_members:[],post_days:[{id:1,day_number:1,date:'2026-10-19',title:'제주',content:'일반 텍스트',post_photos:[{image_url:'https://example.com/photo.jpg',latitude:33.5,longitude:126.5,address:'제주시',order_index:0}]}]};
+test('editing database timestamps sends UTC ISO and omits null or invalid photo times', async () => {
+ for (const timestamp of ['2026-10-19T12:30:00+00:00', null, 'invalid']) {
+  let payload;
+  const api=adapter(async(path,method,body)=>{payload=body;return {id:42}});
+  const post=await adapter(async()=>({...row,post_days:[{...row.post_days[0],post_photos:[{...row.post_days[0].post_photos[0],taken_at:timestamp}]}]})).getPost('42','owner');
+  // Invalid server values are tolerated without sending an invalid date back.
+  if (timestamp==='invalid') post.days[0].photoDetails['https://example.com/photo.jpg'].time='';
+  await api.savePost(post,'owner');
+  const photo=JSON.parse(JSON.stringify(payload)).days[0].photos[0];
+  assert.equal(photo.takenAt,timestamp && timestamp!=='invalid'?'2026-10-19T12:30:00.000Z':undefined);
+ }
+});
+test('deleted photo blocks stay deleted and selected photos survive missing editor blocks', async () => {
+ let payload;
+ const api=adapter(async(path,method,body)=>{payload=body;return {id:42}});
+ await api.savePost({id:'',city:'여행',startDate:'2026-10-19',endDate:'2026-10-19',visibility:'전체공개',days:[{
+  title:'기록',body:'본문',photos:['https://example.com/selected.jpg'],
+  blocks:[{type:'text',runs:[{text:'본문'}]},{type:'photo',photo:'https://example.com/deleted.jpg'}],
+  photoDetails:{'https://example.com/selected.jpg':{place:'수동 주소',address:'수동 주소',latitude:35,longitude:128,time:'',locationSource:'manual'}},
+ }]},'owner');
+ const photos=JSON.parse(payload.days[0].content).blocks.filter(block=>block.type==='photo');
+ assert.equal(photos.length,1);
+ assert.equal(photos[0].photo,'https://example.com/selected.jpg');
+ assert.equal(payload.days[0].photos[0].address,'수동 주소');
+});
 test('GET maps persisted dates, visibility and photo coordinates',async()=>{
  const api=adapter(async(path)=>{assert.equal(path,'/posts/42');return row});
  const post=await api.getPost('42','owner');assert.equal(post.owner,'me');assert.equal(post.visibility,'비공개');assert.equal(post.startDate,'2026-10-19');assert.equal(post.days[0].body,'일반 텍스트');assert.equal(post.days[0].photoDetails['https://example.com/photo.jpg'].latitude,33.5);

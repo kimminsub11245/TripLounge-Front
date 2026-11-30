@@ -18,7 +18,7 @@ export default function DiaryEditor(props: DiaryEditorProps) {
       )
         return;
       const message = event.data;
-      if (message.type === 'change') latest.current.onChange(message.blocks);
+      if (message.type === 'change') latest.current.onChange(message.blocks, message.visiblePhotos);
       if (message.type === 'add-photo') latest.current.onAddPhoto();
       if (message.type === 'photo')
         latest.current.onPhoto(

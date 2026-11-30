@@ -23,6 +23,7 @@ export function PhotoInfo({
     initial || null,
   );
   const [resolved, setResolved] = useState<MapPoint | null>(null);
+  const [error, setError] = useState('');
   const edited = useRef(false);
   const timeEdited = useRef(false);
   useEffect(() => {
@@ -43,10 +44,10 @@ export function PhotoInfo({
           },
         ]
       : [];
-  const automaticAddress =
+  const resolvedAddress =
     location &&
-    location.locationSource !== 'manual' &&
     !location.address &&
+    !location.place &&
     resolved &&
     resolved.latitude === location.latitude &&
     resolved.longitude === location.longitude
@@ -59,19 +60,24 @@ export function PhotoInfo({
         <Button
           label="저장하기"
           onPress={() => {
+            const takenAt = new Date(`${date}T${time}:00`);
+            if (!Number.isFinite(takenAt.getTime())) {
+              setError('여행 날짜와 사진 시간을 확인해 주세요.');
+              return;
+            }
             onSave({
               ...location,
-              address: automaticAddress || location?.address,
-              place: automaticAddress || location?.place || '',
+              address: resolvedAddress || location?.address,
+              place: resolvedAddress || location?.place || '',
               latitude: location?.latitude,
               longitude: location?.longitude,
               locationStatus: edited.current
                 ? location ? '직접 선택한 사진 위치예요.' : '사진 위치를 지웠어요.'
-                : automaticAddress
+                : resolvedAddress
                   ? '사진 GPS로 네이버 주소를 찾았어요.'
                   : location?.locationStatus,
               time,
-              takenAt: new Date(`${date}T${time}:00`).toISOString(),
+              takenAt: takenAt.toISOString(),
               locationSource: edited.current
                 ? 'manual'
                 : location?.locationSource,
@@ -82,11 +88,12 @@ export function PhotoInfo({
       }
     >
       <Image source={image} style={S.photo} contentFit="cover" />
+      {error ? <Text accessibilityRole="alert" style={{ color: C.red }}>{error}</Text> : null}
       <Text style={S.label}>사진 속 장소</Text>
       <Text style={S.sub}>
         {location?.locationSource === 'manual'
           ? '선택한 위치를 저장해 주세요.'
-          : automaticAddress
+          : resolvedAddress
             ? '사진 GPS로 네이버 주소를 찾았어요.'
             : initial?.locationStatus}
       </Text>
@@ -105,7 +112,9 @@ export function PhotoInfo({
           points={points}
           picker
           onAddressResolved={(point) => {
-            if (!edited.current && point.address) setResolved(point);
+            // A manually chosen pin may resolve its address after selection.
+            // Only matching coordinates without an existing address use it.
+            if (point.address) setResolved(point);
           }}
           onSelect={(point) => {
             edited.current = true;
@@ -123,7 +132,7 @@ export function PhotoInfo({
       {location && (
         <View style={S.card}>
           <Text style={S.body}>
-            {automaticAddress ||
+            {resolvedAddress ||
               location.address ||
               location.place ||
               '주소 없는 사진 위치'}

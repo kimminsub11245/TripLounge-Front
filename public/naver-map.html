@@ -12,7 +12,7 @@ function setLocation(point){
  selected=point;select.disabled=false;
  const pos=new naver.maps.LatLng(point.latitude,point.longitude);
  if(marker)marker.setPosition(pos);else marker=new naver.maps.Marker({position:pos,map});
- map.panTo(pos);status.textContent=point.address||'주소가 없는 위치예요. 선택하면 좌표가 저장돼요.';
+ map.panTo(pos);status.textContent=point.address||'주소를 확인하지 못했어요. 선택하면 좌표가 저장돼요.';
 }
 function sendLocation(type,point){
  const message={type,location:point};
@@ -21,11 +21,15 @@ function sendLocation(type,point){
 }
 function findAddress(coords,onComplete){
  const request=++sequence;status.textContent='주소 확인 중…';
- naver.maps.Service.reverseGeocode({coords,orders:[naver.maps.Service.OrderType.ADDR,naver.maps.Service.OrderType.ROAD_ADDR].join(',')},(code,response)=>{
-  if(request!==sequence)return;
-  const addresses=code===naver.maps.Service.Status.OK?response?.v2?.address:null;
-  onComplete(addresses?.roadAddress||addresses?.jibunAddress||'');
- });
+ let finished=false;
+ const finish=address=>{if(finished)return;finished=true;clearTimeout(timeout);if(request===sequence)onComplete(address);};
+ const timeout=setTimeout(()=>finish(''),8000);
+ try{
+  naver.maps.Service.reverseGeocode({coords,orders:[naver.maps.Service.OrderType.ADDR,naver.maps.Service.OrderType.ROAD_ADDR].join(',')},(code,response)=>{
+   const addresses=code===naver.maps.Service.Status.OK?response?.v2?.address:null;
+   finish(addresses?.roadAddress||addresses?.jibunAddress||'');
+  });
+ }catch{finish('');}
 }
 function showPoints(points){
  for(const pin of pins)pin.setMap(null);
@@ -65,9 +69,11 @@ window.initMap=()=>{
    }
   }
   naver.maps.Event.addListener(map,'click',e=>{
-   select.disabled=true;
+   setLocation({latitude:e.coord.lat(),longitude:e.coord.lng(),address:'',place:''});
    findAddress(e.coord,address=>{
-    setLocation({latitude:e.coord.lat(),longitude:e.coord.lng(),address,place:address});
+    const point={latitude:e.coord.lat(),longitude:e.coord.lng(),address,place:address};
+    setLocation(point);
+    if(address)sendLocation('triplounge-resolved-address',point);
    });
   });
  }else{
@@ -80,13 +86,17 @@ document.getElementById('search').onsubmit=e=>{
  const query=document.getElementById('query').value.trim();if(!query)return;
  const request=++sequence;select.disabled=true;
  const list=document.getElementById('results');list.replaceChildren();status.textContent='주소 검색 중…';
- naver.maps.Service.geocode({query},(code,response)=>{
+ let finished=false;
+ const timeout=setTimeout(()=>{if(finished)return;finished=true;if(request===sequence)status.textContent='주소 검색 응답이 지연돼요. 다시 검색하거나 지도에서 위치를 선택해 주세요.';},8000);
+ const complete=(code,response)=>{
+  if(finished)return;finished=true;clearTimeout(timeout);
   if(request!==sequence)return;
-  if(code!==naver.maps.Service.Status.OK){status.textContent='주소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요.';return;}
+  if(code!==naver.maps.Service.Status.OK||!Array.isArray(response?.v2?.addresses)){status.textContent='주소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요.';return;}
   const addresses=response.v2.addresses;
   status.textContent=addresses.length?'검색 결과를 선택하세요.':'주소를 찾지 못했어요. 학교·가게 이름 대신 도로명과 건물 번호를 입력해 주세요. 예: 진주시 진주대로 501';
   for(const address of addresses){const button=document.createElement('button');button.textContent=[address.roadAddress,address.jibunAddress].filter(Boolean).join(' / ');button.onclick=()=>{sequence++;list.replaceChildren();setLocation({latitude:Number(address.y),longitude:Number(address.x),address:address.roadAddress||address.jibunAddress,place:address.roadAddress||address.jibunAddress});};list.append(button);}
- });
+ };
+ try{naver.maps.Service.geocode({query},complete);}catch{complete(null,null);}
 };
 select.onclick=()=>{
  if(!selected)return;
