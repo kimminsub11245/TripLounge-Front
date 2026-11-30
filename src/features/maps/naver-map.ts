@@ -10,18 +10,19 @@ export type NaverMapProps = {
   points: MapPoint[];
   picker?: boolean;
   onSelect?: (point: MapPoint) => void;
+  onAddressResolved?: (point: MapPoint) => void;
 };
 export function mapUrl(base: string, points: MapPoint[], picker = false) {
   const key = process.env.EXPO_PUBLIC_NAVER_MAP_KEY_ID;
   if (!base || !key) return '';
   return `${base.replace(/\/$/, '')}/naver-map.html#${encodeURIComponent(JSON.stringify({ key, points, picker }))}`;
 }
-export function selectedLocation(message: unknown): MapPoint | null {
+export function selectedLocation(message: unknown, type = 'triplounge-location'): MapPoint | null {
   if (
     !message ||
     typeof message !== 'object' ||
     !('type' in message) ||
-    message.type !== 'triplounge-location' ||
+    message.type !== type ||
     !('location' in message)
   )
     return null;

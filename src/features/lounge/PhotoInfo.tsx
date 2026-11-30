@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, type ImageSource } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import type { MapPoint } from '../maps/naver-map';
 import DiaryMap from './DiaryMap';
 import type { PhotoDetails } from './store';
 import { Button, C, Page, S } from './ui';
@@ -21,6 +22,7 @@ export function PhotoInfo({
   const [location, setLocation] = useState<PhotoDetails | null>(
     initial || null,
   );
+  const [resolved, setResolved] = useState<MapPoint | null>(null);
   const edited = useRef(false);
   const timeEdited = useRef(false);
   useEffect(() => {
@@ -41,6 +43,15 @@ export function PhotoInfo({
           },
         ]
       : [];
+  const automaticAddress =
+    location &&
+    location.locationSource !== 'manual' &&
+    !location.address &&
+    resolved &&
+    resolved.latitude === location.latitude &&
+    resolved.longitude === location.longitude
+      ? resolved.address
+      : undefined;
   return (
     <Page
       title="사진 정보"
@@ -50,7 +61,11 @@ export function PhotoInfo({
           onPress={() => {
             onSave({
               ...location,
-              place: location?.place || '',
+              address: automaticAddress || location?.address,
+              place: automaticAddress || location?.place || '',
+              locationStatus: automaticAddress
+                ? '사진 GPS로 네이버 주소를 찾았어요.'
+                : location?.locationStatus,
               time,
               takenAt: new Date(`${date}T${time}:00`).toISOString(),
               locationSource: edited.current
@@ -67,7 +82,9 @@ export function PhotoInfo({
       <Text style={S.sub}>
         {location?.locationSource === 'manual'
           ? '선택한 위치를 저장해 주세요.'
-          : initial?.locationStatus}
+          : automaticAddress
+            ? '사진 GPS로 네이버 주소를 찾았어요.'
+            : initial?.locationStatus}
       </Text>
       <Text style={S.small}>
         도로명·지번 주소로 검색하거나 지도를 눌러 위치를 선택하세요.
@@ -83,6 +100,9 @@ export function PhotoInfo({
         <DiaryMap
           points={points}
           picker
+          onAddressResolved={(point) => {
+            if (!edited.current && point.address) setResolved(point);
+          }}
           onSelect={(point) => {
             edited.current = true;
             setLocation({
@@ -97,7 +117,10 @@ export function PhotoInfo({
       {location && (
         <View style={S.card}>
           <Text style={S.body}>
-            {location.address || location.place || '주소 없는 사진 위치'}
+            {automaticAddress ||
+              location.address ||
+              location.place ||
+              '주소 없는 사진 위치'}
           </Text>
           {points.length > 0 && (
             <Text style={S.small}>이 좌표가 일기의 지도에 표시돼요.</Text>
