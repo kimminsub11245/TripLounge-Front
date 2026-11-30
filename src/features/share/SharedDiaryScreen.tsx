@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { SafeAreaView } from '@/components/safe-area';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  ScrollView,
-  type ScrollViewInstance,
-  Text,
-  View,
+    ActivityIndicator,
+    ScrollView,
+    type ScrollViewInstance,
+    Text,
+    View,
 } from 'react-native';
-import { SafeAreaView } from '@/components/safe-area';
-import { getSharedPost } from './share-api';
-import type { Post } from '../lounge/store';
 import { DayTabs, DiaryContent } from '../diary/components/DiaryContent';
+import type { Post } from '../lounge/store';
 import { Button, C, S } from '../lounge/ui';
+import { getSharedPost } from './share-api';
 
 export default function SharedDiaryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -56,14 +56,14 @@ function SharedDiary({ id }: { id: string }) {
   async function install() {
     const url = process.env.EXPO_PUBLIC_APP_INSTALL_URL;
     if (!url) {
-      setInstallNotice('앱 출시를 준비하고 있어요. 조금만 기다려 주세요.');
+      setInstallNotice('앱 출시 준비중 입니다.');
       return;
     }
     try {
       await Linking.openURL(url);
     } catch {
       setInstallNotice(
-        '설치 페이지를 열지 못했어요. 잠시 후 다시 시도해 주세요.',
+        '앱 출시 준비중 입니다.',
       );
     }
   }
@@ -163,7 +163,7 @@ function SharedDiary({ id }: { id: string }) {
             Trip Lounge에서 나의 여행을 기록하고 함께 나눠요.
           </Text>
           <Button
-            label="앱 설치하고 다른 사람의 일기도 보러가기"
+            label="앱 출시 준비중입니다. 추후 추가예정 입니다."
             onPress={install}
           />
           {!!installNotice && (

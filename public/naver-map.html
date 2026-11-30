@@ -14,6 +14,19 @@ function setLocation(point){
  if(marker)marker.setPosition(pos);else marker=new naver.maps.Marker({position:pos,map});
  map.panTo(pos);status.textContent=point.address||'주소가 없는 위치예요. 선택하면 좌표가 저장돼요.';
 }
+function sendLocation(type,point){
+ const message={type,location:point};
+ if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(message));
+ else window.parent.postMessage(message,location.origin);
+}
+function findAddress(coords,onComplete){
+ const request=++sequence;status.textContent='주소 확인 중…';
+ naver.maps.Service.reverseGeocode({coords,orders:[naver.maps.Service.OrderType.ADDR,naver.maps.Service.OrderType.ROAD_ADDR].join(',')},(code,response)=>{
+  if(request!==sequence)return;
+  const addresses=code===naver.maps.Service.Status.OK?response?.v2?.address:null;
+  onComplete(addresses?.roadAddress||addresses?.jibunAddress||'');
+ });
+}
 function showPoints(points){
  for(const pin of pins)pin.setMap(null);
  pins=[];
@@ -41,12 +54,19 @@ window.initMap=()=>{
  if(config.picker){
   document.getElementById('search').hidden=false;select.hidden=false;
   status.textContent='주소로 검색하거나 지도를 눌러 사진 위치를 선택하세요.';
-  if(first)setLocation(first);
+  if(first){
+   setLocation(first);
+   if(!first.address){
+    findAddress(new naver.maps.LatLng(first.latitude,first.longitude),address=>{
+     const point=address?{...first,address,place:address}:first;
+     setLocation(point);
+     if(address)sendLocation('triplounge-resolved-address',point);
+    });
+   }
+  }
   naver.maps.Event.addListener(map,'click',e=>{
-   const request=++sequence;select.disabled=true;status.textContent='주소 확인 중…';
-   naver.maps.Service.reverseGeocode({coords:e.coord,orders:[naver.maps.Service.OrderType.ADDR,naver.maps.Service.OrderType.ROAD_ADDR].join(',')},(code,response)=>{
-    if(request!==sequence)return;
-    const address=code===naver.maps.Service.Status.OK?(response.v2.address.roadAddress||response.v2.address.jibunAddress||''):'';
+   select.disabled=true;
+   findAddress(e.coord,address=>{
     setLocation({latitude:e.coord.lat(),longitude:e.coord.lng(),address,place:address});
    });
   });
@@ -70,9 +90,7 @@ document.getElementById('search').onsubmit=e=>{
 };
 select.onclick=()=>{
  if(!selected)return;
- const message={type:'triplounge-location',location:selected};
- if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(message));
- else window.parent.postMessage(message,location.origin);
+ sendLocation('triplounge-location',selected);
 };
 if(config.key){const script=document.createElement('script');script.src='https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId='+encodeURIComponent(config.key)+'&submodules=geocoder&callback=initMap';script.onerror=()=>{clearTimeout(timer);status.textContent='네이버 지도에 연결할 수 없어요.';};document.head.append(script);}
 else{clearTimeout(timer);status.textContent='네이버 지도 ID가 설정되지 않았어요.';}

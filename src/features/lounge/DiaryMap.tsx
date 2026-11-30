@@ -7,7 +7,12 @@ import {
   type NaverMapProps,
 } from '../maps/naver-map';
 import { Button, S } from './ui';
-export default function DiaryMap({ points, picker, onSelect }: NaverMapProps) {
+export default function DiaryMap({
+  points,
+  picker,
+  onSelect,
+  onAddressResolved,
+}: NaverMapProps) {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const uri = mapUrl(process.env.EXPO_PUBLIC_WEB_URL || '', points, picker);
@@ -45,6 +50,14 @@ export default function DiaryMap({ points, picker, onSelect }: NaverMapProps) {
         try {
           message = JSON.parse(event.nativeEvent.data);
         } catch {
+          return;
+        }
+        const resolved = selectedLocation(
+          message,
+          'triplounge-resolved-address',
+        );
+        if (resolved) {
+          onAddressResolved?.(resolved);
           return;
         }
         const point = selectedLocation(message);
