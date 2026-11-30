@@ -24,10 +24,13 @@ export function editorHtml(day: DiaryEditorProps['day']) {
       * {
         box-sizing: border-box;
       }
-      html, body { height: 100%; overflow: hidden; }
+      html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
       body {
-        display: flex;
-        flex-direction: column;
+        position: fixed;
+        inset: 0;
+        height: var(--editor-height, 100%);
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto;
         margin: 0;
         color: #243746;
         font:
@@ -37,22 +40,38 @@ export function editorHtml(day: DiaryEditorProps['day']) {
         background: white;
       }
       #tools {
+        position: relative;
+        z-index: 2;
         flex-shrink: 0;
         display: flex;
         flex-direction: column-reverse;
         background: white;
         border-top: 1px solid #E9EFF0;
-        padding: 10px 10px 0;
+        padding: 2px 10px 0;
       }
       #tools > .row { flex-wrap: nowrap; justify-content: space-around; gap: 0; }
       #tools > .row > button {
         display: flex; flex-direction: column; align-items: center; justify-content: center;
-        min-width: 48px; min-height: 58px; gap: 5px; padding: 0 4px; border-radius: 9px;
+        min-width: 44px; min-height: 46px; gap: 2px; padding: 0 4px; border-radius: 9px;
       }
       .tool-icon { font-size: 20px; font-weight: 600; color: #365C8C; line-height: 24px; }
       .tool-label { font-size: 9px; line-height: 19px; color: #74858B; font-weight: 400; }
       #tools > .row > button[aria-pressed="true"] { background: #E4F3F4; }
       #tools svg { width: 24px; height: 24px; color: #365C8C; }
+      #toolControls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 2px; }
+      #toolControls button {
+        display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+        min-height: 36px; padding: 6px 11px; border: 1px solid #dce7eb;
+        border-radius: 18px; background: #f4f8fa; color: #365c8c;
+        font-size: 12px; font-weight: 600; line-height: 20px;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #toolControls button:active { background: #e4f0f4; }
+      #toolControls svg { width: 17px; height: 17px; }
+      #collapseChevron { width: 13px !important; height: 13px !important; }
+      #tools.collapsed #collapseChevron { transform: rotate(180deg); }
+      .control-glyph { font-size: 14px; font-weight: 700; }
+      #tools.collapsed > .row, #tools.collapsed > .panel { display: none; }
       .row {
         display: flex;
         align-items: center;
@@ -78,7 +97,9 @@ export function editorHtml(day: DiaryEditorProps['day']) {
       }
       .panel {
         width: 100%; max-width: 540px; align-self: center;
-        padding: 12px 14px;
+        padding: 6px 10px;
+        max-height: 96px;
+        overflow-y: auto;
       }
       .panel[hidden] {
         display: none;
@@ -88,13 +109,28 @@ export function editorHtml(day: DiaryEditorProps['day']) {
         accent-color: #268f9d;
         min-width: 100px;
       }
+      .size-control { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+      .size-preview { color: #74858b; font-size: 13px; }
+      .size-preview.large { font-size: 21px; }
+      .size-badge {
+        flex-shrink: 0; min-width: 49px; padding: 4px 7px; border-radius: 8px;
+        background: #edf5f7; color: #365c8c; font-size: 12px; font-weight: 600;
+        text-align: center; font-variant-numeric: tabular-nums;
+      }
+      .size-badge span { margin-left: 1px; font-size: 10px; font-weight: 400; }
+      #colors, #highlights { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 38px; }
+      #highlightPanel:not([hidden]) { display: flex; align-items: center; gap: 12px; }
+      #clearHighlight {
+        margin-left: auto; flex-shrink: 0; min-height: 34px; padding: 5px 10px;
+        border-radius: 10px; background: #f4f8fa; font-size: 12px; color: #74858b;
+      }
       .swatch {
-        width: 34px;
-        height: 34px;
-        min-height: 34px;
+        width: 28px;
+        height: 28px;
+        min-height: 28px;
         padding: 0;
         border: 2px solid #d4dddd;
-        margin: 4px;
+        margin: 0;
       }
       .hint {
         display: none;
@@ -106,11 +142,14 @@ export function editorHtml(day: DiaryEditorProps['day']) {
         flex-shrink: 0;
       }
       #editor {
-        width: 100%; max-width: 540px; align-self: center;
+        width: 100%; max-width: 540px; justify-self: center; align-self: stretch;
         outline: none;
         flex: 1;
         min-height: 0;
         overflow-y: auto;
+        overscroll-behavior-y: contain;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
         padding: 12px 24px 32px;
         line-height: 1.8;
         overflow-wrap: anywhere;
@@ -165,23 +204,29 @@ export function editorHtml(day: DiaryEditorProps['day']) {
         <button id="highlightButton" aria-label="형광펜"><span class="tool-icon">▰</span><span class="tool-label">형광펜</span></button>
       </div>
       <div id="sizePanel" class="panel" hidden>
-        <label for="size">글자 크기 · <output id="sizeValue">16</output>px</label>
-        <div class="row">
-          <span>가⁻</span
-          ><input id="size" type="range" min="12" max="32" step="1" value="16" /><span
-            style="font-size: 24px"
-            >가⁺</span
-          >
+        <div class="size-control">
+          <span class="size-preview" aria-hidden="true">가</span>
+          <input id="size" aria-label="글자 크기" type="range" min="12" max="32" step="1" value="16" />
+          <span class="size-preview large" aria-hidden="true">가</span>
+          <div class="size-badge"><output id="sizeValue" for="size">16</output><span>px</span></div>
         </div>
       </div>
       <div id="colorPanel" class="panel" hidden>
-        <div>글자색 선택</div>
-        <div id="colors"></div>
+        <div id="colors" role="group" aria-label="글자색"></div>
       </div>
       <div id="highlightPanel" class="panel" hidden>
-        <div>형광펜 색 선택</div>
-        <div id="highlights"></div>
-        <button id="clearHighlight">형광펜 지우기</button>
+        <div id="highlights" role="group" aria-label="형광펜 색"></div>
+        <button id="clearHighlight" aria-label="형광펜 지우기">지우기</button>
+      </div>
+      <div id="toolControls">
+        <button id="collapseTools" aria-expanded="true" aria-controls="sizePanel colorPanel highlightPanel">
+          <span class="control-glyph" aria-hidden="true">Aa</span><span id="collapseLabel">서식 접기</span>
+          <svg id="collapseChevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 7 5 5 5-5"/></svg>
+        </button>
+        <button id="hideKeyboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="12" rx="2"/><path d="M6 7h2m3 0h2m3 0h2M7 11h10m-9 8 4 3 4-3"/></svg>
+          <span>키보드 내리기</span>
+        </button>
       </div>
     </div>
     <script>
@@ -190,6 +235,8 @@ export function editorHtml(day: DiaryEditorProps['day']) {
       let savedRange = null,
         composing = false,
         formatting = false,
+        pendingFormat = null,
+        commitTimer = null,
         knownPhotos = initial.photos.slice();
       const send = (payload) => {
         const message = { source: "diary-editor", ...payload };
@@ -294,6 +341,12 @@ export function editorHtml(day: DiaryEditorProps['day']) {
       function changed() {
         if (!composing) send({ type: "change", blocks: readBlocks() });
       }
+      function rememberSelection(collapse = false) {
+        const selection = getSelection();
+        if (!selection.rangeCount || !editor.contains(selection.anchorNode) || !editor.contains(selection.focusNode)) return;
+        savedRange = selection.getRangeAt(0).cloneRange();
+        if (collapse) savedRange.collapse(false);
+      }
       document.addEventListener("selectionchange", () => {
         const selection = getSelection();
         if (
@@ -301,10 +354,11 @@ export function editorHtml(day: DiaryEditorProps['day']) {
           editor.contains(selection.anchorNode) &&
           editor.contains(selection.focusNode)
         ) {
+          if (formatting || composing || pendingFormat) return;
           savedRange = selection.getRangeAt(0).cloneRange();
           document
             .getElementById("bold")
-            .setAttribute("aria-pressed", String(document.queryCommandState("bold")));
+            .setAttribute("aria-pressed", String(isBold(selection.getRangeAt(0))));
         }
       });
       function restore() {
@@ -321,34 +375,69 @@ export function editorHtml(day: DiaryEditorProps['day']) {
         }
         return selection;
       }
+      function caretStyle(range) {
+        let node = range.startContainer;
+        if (node.nodeType === 1 && node.childNodes.length) {
+          node = node.childNodes[Math.max(0, range.startOffset - 1)] || node;
+          while (node.lastChild && node.contentEditable !== 'false') node = node.lastChild;
+        }
+        const element = node.nodeType === 3 ? node.parentElement : node;
+        return getComputedStyle(element);
+      }
+      function isBold(range) {
+        const weight = caretStyle(range).fontWeight;
+        return weight === 'bold' || Number(weight) >= 600;
+      }
+      function closePanels() {
+        for (const name of ['size', 'color', 'highlight'])
+          document.getElementById(name + 'Panel').hidden = true;
+      }
       function format(command, value) {
+        if (composing || commitTimer !== null) {
+          pendingFormat = { command, value };
+          if (composing) {
+            rememberSelection(true);
+            editor.blur();
+          }
+          return;
+        }
         document.getElementById("hint").style.display = "none";
+        formatting = true;
         const selection = restore(), range = selection.getRangeAt(0);
         const typing = range.collapsed;
         if (typing) {
-          // 빈 선택 영역에도 서식을 남겨 다음 입력과 한글 조합에 이어지게 한다.
+          // Keep the next input inside an explicitly styled span, including IME input.
+          const css = caretStyle(range);
+          const span = document.createElement('span');
+          span.style.fontSize = css.fontSize;
+          span.style.color = css.color;
+          span.style.fontWeight = isBold(range) ? '700' : '400';
+          span.style.backgroundColor = css.backgroundColor;
+          if (command === 'fontSize') span.style.fontSize = value + 'px';
+          if (command === 'foreColor') span.style.color = value;
+          if (command === 'hiliteColor') span.style.backgroundColor = value;
+          if (command === 'bold') span.style.fontWeight = isBold(range) ? '400' : '700';
           const marker = document.createTextNode("\u200b");
-          if (range.startContainer.nodeType === 1 &&
-              range.startContainer.childNodes.length === 1 &&
-              range.startContainer.firstChild.nodeName === "BR")
-            range.startContainer.replaceChildren(marker);
-          else range.insertNode(marker);
-          range.selectNodeContents(marker);
+          span.append(marker);
+          range.insertNode(span);
+          range.setStart(marker, marker.length);
+          range.collapse(true);
           selection.removeAllRanges();
           selection.addRange(range);
+        } else {
+          document.execCommand("styleWithCSS", false, true);
+          document.execCommand(command, false, command === "fontSize" ? "7" : value);
         }
-        formatting = true;
-        document.execCommand("styleWithCSS", false, true);
-        document.execCommand(command, false, command === "fontSize" ? "7" : value);
-        if (command === "fontSize") {
+        if (!typing && command === "fontSize") {
           editor.querySelectorAll('font[size="7"],span[style*="xxx-large"]').forEach((node) => {
             node.removeAttribute("size");
             node.style.fontSize = value + "px";
           });
         }
-        if (typing) selection.collapseToEnd();
         savedRange = selection.getRangeAt(0).cloneRange();
+        document.getElementById('bold').setAttribute('aria-pressed', String(isBold(savedRange)));
         formatting = false;
+        closePanels();
         changed();
       }
       document.getElementById("bold").onclick = () => format("bold");
@@ -360,8 +449,23 @@ export function editorHtml(day: DiaryEditorProps['day']) {
           }
           };
       document.getElementById("tools").addEventListener("pointerdown", (event) => {
+        rememberSelection(composing);
         if (event.target.closest("button")) event.preventDefault();
       });
+      document.getElementById('collapseTools').onclick = () => {
+        const tools = document.getElementById('tools');
+        const collapsed = tools.classList.toggle('collapsed');
+        closePanels();
+        document.getElementById('collapseLabel').textContent = collapsed ? '서식 펼치기' : '서식 접기';
+        document.getElementById('collapseTools').setAttribute('aria-expanded', String(!collapsed));
+      };
+      document.getElementById('hideKeyboard').onclick = () => {
+        editor.blur();
+        closePanels();
+        send({ type: 'dismiss-keyboard' });
+      };
+      editor.addEventListener('pointerdown', closePanels);
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') closePanels(); });
       const slider = document.getElementById("size");
       slider.oninput = () =>
         (document.getElementById("sizeValue").textContent = slider.value);
@@ -408,15 +512,10 @@ export function editorHtml(day: DiaryEditorProps['day']) {
       document.getElementById("photo").onclick = addPhoto;
       function inputChanged() {
         if (composing || formatting) return;
-        const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
-        let node;
-        while ((node = walker.nextNode())) {
-          let index;
-          while ((index = node.data.indexOf("\u200b")) !== -1)
-            node.deleteData(index, 1);
-        }
+        // Do not mutate text nodes while the keyboard is committing a composition.
+        // readBlocks strips the caret markers from saved content.
         const selection = getSelection();
-        if (selection.rangeCount && editor.contains(selection.anchorNode))
+        if (!pendingFormat && selection.rangeCount && editor.contains(selection.anchorNode))
           savedRange = selection.getRangeAt(0).cloneRange();
         changed();
       }
@@ -424,7 +523,16 @@ export function editorHtml(day: DiaryEditorProps['day']) {
       editor.addEventListener("compositionstart", () => (composing = true));
       editor.addEventListener("compositionend", () => {
         composing = false;
-        inputChanged();
+        clearTimeout(commitTimer);
+        commitTimer = setTimeout(() => {
+          commitTimer = null;
+          if (pendingFormat) {
+            rememberSelection(true);
+            const next = pendingFormat;
+            pendingFormat = null;
+            format(next.command, next.value);
+          } else inputChanged();
+        }, 0);
       });
       editor.onpaste = (event) => {
         event.preventDefault();
@@ -435,6 +543,10 @@ export function editorHtml(day: DiaryEditorProps['day']) {
         );
       };
       editor.ondrop = (event) => event.preventDefault();
+      window.resizeDiaryEditor = (height) => {
+        if (Number.isFinite(height) && height > 0)
+          document.documentElement.style.setProperty('--editor-height', height + 'px');
+      };
       window.syncDiary = (state) => {
         const added = state.photos.filter((photo) => !knownPhotos.includes(photo));
         knownPhotos = state.photos.slice();

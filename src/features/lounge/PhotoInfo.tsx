@@ -63,9 +63,13 @@ export function PhotoInfo({
               ...location,
               address: automaticAddress || location?.address,
               place: automaticAddress || location?.place || '',
-              locationStatus: automaticAddress
-                ? '사진 GPS로 네이버 주소를 찾았어요.'
-                : location?.locationStatus,
+              latitude: location?.latitude,
+              longitude: location?.longitude,
+              locationStatus: edited.current
+                ? location ? '직접 선택한 사진 위치예요.' : '사진 위치를 지웠어요.'
+                : automaticAddress
+                  ? '사진 GPS로 네이버 주소를 찾았어요.'
+                  : location?.locationStatus,
               time,
               takenAt: new Date(`${date}T${time}:00`).toISOString(),
               locationSource: edited.current
@@ -105,12 +109,14 @@ export function PhotoInfo({
           }}
           onSelect={(point) => {
             edited.current = true;
-            setLocation({
+            setLocation((previous) => ({
+              ...previous,
               ...point,
               place: point.place || point.address || '',
               time,
               locationSource: 'manual',
-            });
+              locationStatus: '직접 선택한 사진 위치예요.',
+            }));
           }}
         />
       </View>

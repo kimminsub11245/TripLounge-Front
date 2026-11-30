@@ -11,6 +11,7 @@ function adapter(request,fetchResponse=fetch,env={}){
   const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   vm.runInNewContext(code,{module,exports:module.exports,require:name=>{
    if(name==='react-native')return {Platform:{OS:'web'}};
+   if(name==='expo-file-system')return {File:class { constructor(){throw Error('Native File is not used in web tests');} }};
    if(name.includes('diary-document'))return load('src/features/diary/diary-document.ts');
    if(name.includes('post-model'))return load('src/features/diary/post-model.ts');
    if(name==='@/features/auth/session')return {apiRequest:request};
@@ -152,4 +153,124 @@ test('search requests the full server feed with encoded query and personal scope
  });
  const reply=await api.getPosts('ME',2,'owner','진주 & 여행');
  assert.equal(reply.total,0);
+});
+
+test('feed keeps server creation order even when travel dates disagree', async () => {
+ const api=adapter(async()=>({total:2,items:[
+  {id:2,user_id:'owner',title:'나중에 작성',start_date:'2020-01-01',end_date:'2020-01-01',visibility:'PUBLIC'},
+  {id:1,user_id:'owner',title:'먼저 작성',start_date:'2030-01-01',end_date:'2030-01-01',visibility:'PUBLIC'},
+ ]}));
+ const result=await api.getPosts('ALL',1,'owner');
+ assert.equal(result.posts.map(p=>p.id).join(','),'2,1');
+});
+
+test('oldest feed reads server pages backwards without loading the full feed', async () => {
+ const calls=[];
+ const rows=Array.from({length:43},(_,index)=>({
+  id:43-index,user_id:'owner',title:'일기',start_date:'2026-11-01',end_date:'2026-11-01',visibility:'PUBLIC',
+ }));
+ const api=adapter(async(path)=>{
+  const url=new URL(path,'https://example.test');
+  assert.equal(url.searchParams.get('sort'),'LATEST');
+  assert.equal(url.searchParams.get('scope'),'ALL');
+  assert.equal(url.searchParams.get('q'),'진주');
+  const page=Number(url.searchParams.get('page'));calls.push(page);
+  return {total:rows.length,items:rows.slice((page-1)*20,page*20)};
+ });
+ const first=await api.getPosts('ALL',1,'owner','진주',{oldest:true});
+ const second=await api.getPosts('ALL',2,'owner','진주',{oldest:true,total:first.total});
+ const third=await api.getPosts('ALL',3,'owner','진주',{oldest:true,total:first.total});
+ assert.deepEqual(calls,[1,3,2,1]);
+ assert.equal(first.posts.map(p=>p.id).join(','),'1,2,3');
+ const ids=[...first.posts,...second.posts,...third.posts].map(p=>Number(p.id));
+ assert.equal(ids.join(','),Array.from({length:43},(_,i)=>i+1).join(','));
+});
+
+test('oldest feed handles empty results and a single page', async () => {
+ let count=0;
+ const api=adapter(async()=>{count++;return {total:0,items:[]};});
+ const empty=await api.getPosts('ME',1,'owner','',{oldest:true});
+ assert.equal(empty.posts.length,0);assert.equal(count,1);
+ const small=adapter(async()=>({total:2,items:[
+  {id:2,user_id:'owner',title:'일기',start_date:'2026-11-01',end_date:'2026-11-01',visibility:'PUBLIC'},
+  {id:1,user_id:'owner',title:'일기',start_date:'2026-11-01',end_date:'2026-11-01',visibility:'PUBLIC'},
+ ]}));
+ assert.equal((await small.getPosts('ME',1,'owner','',{oldest:true})).posts.map(p=>p.id).join(','),'1,2');
+});
+
+test('creation time is kept separately from travel dates in feed and detail', async () => {
+ const created='2026-11-30T12:34:00Z';
+ const item={id:42,user_id:'owner',title:'과거 여행',start_date:'2020-01-01',end_date:'2020-01-02',visibility:'PUBLIC'};
+ for(const timestamps of [{created_at:created},{createdAt:created},{}]) {
+  const api=adapter(async path=>path==='/posts/42'?{...row,...timestamps}:{total:1,items:[{...item,...timestamps}]});
+  const feed=(await api.getPosts('ALL',1,'owner')).posts[0];
+  const detail=await api.getPost('42','owner');
+  assert.equal(feed.createdAt,Object.keys(timestamps).length?created:undefined);
+  assert.equal(detail.createdAt,Object.keys(timestamps).length?created:undefined);
+  assert.equal(feed.startDate,'2020-01-01');
+ }
+});
+
+test('editing a post keeps its original creation time when PATCH returns only id', async () => {
+ const created='2026-01-01T00:00:00Z';
+ const api=adapter(async()=>({id:42}));
+ const saved=await api.savePost({id:'42',createdAt:created,city:'진주',startDate:'2020-01-01',endDate:'2020-01-01',visibility:'전체공개',days:[{title:'수정',body:'본문',photos:[]}]},'owner');
+ assert.equal(saved.createdAt,created);
+});
+
+test('popular feed ranks every page and keeps newest order for equal like counts', async () => {
+ const rows=Array.from({length:45},(_,i)=>({id:45-i,user_id:'owner',title:'일기',start_date:'2026-01-01',end_date:'2026-01-01',visibility:'PUBLIC',like_count:i===44?100:i===24?20:0}));
+ let running=0,maxRunning=0;
+ const calls=[];
+ const api=adapter(async path=>{
+  const url=new URL(path,'https://example.test');
+  assert.equal(url.searchParams.get('sort'),'LATEST');
+  const page=Number(url.searchParams.get('page'));calls.push(page);
+  running++;maxRunning=Math.max(maxRunning,running);
+  await new Promise(resolve=>setTimeout(resolve,5));running--;
+  return {total:rows.length,items:rows.slice((page-1)*20,page*20)};
+ });
+ const result=await api.getPopularPosts('ALL','owner');
+ assert.deepEqual(calls,[1,2,3]);assert.ok(maxRunning<=2);
+ assert.equal(result.posts[0].id,'1');assert.equal(result.posts[1].id,'21');
+ assert.equal(result.posts[2].id,'45');assert.equal(result.total,45);
+});
+
+test('popular feed stops fetching when its screen request becomes stale', async () => {
+ let calls=0;
+ const api=adapter(async()=>{calls++;return {total:100,items:[]};});
+ await assert.rejects(api.getPopularPosts('ALL','owner',()=>false),/취소/);
+ assert.equal(calls,1);
+});
+
+test('popular feed accepts an empty feed', async () => {
+ const api=adapter(async()=>({total:0,items:[]}));
+ const result=await api.getPopularPosts('ALL','owner');assert.equal(result.posts.length,0);assert.equal(result.total,0);
+});
+
+test('all visibility choices and companion IDs are preserved on create and edit', async () => {
+ const choices={전체공개:'PUBLIC',친구공개:'FRIENDS','같이 여행간 메이트만 공개':'MEMBERS_ONLY',비공개:'PRIVATE'};
+ for(const [choice,serverValue] of Object.entries(choices)) {
+  const calls=[];
+  const api=adapter(async(path,method,body)=>{calls.push({path,method,body});return {id:42};});
+  const draft={id:'',city:'진주',startDate:'2026-11-30',endDate:'2026-11-30',visibility:choice,memberIds:['companion-id'],days:[{title:'권한 검증',body:'테스트',photos:[]}]};
+  const saved=await api.savePost(draft,'owner');
+  await api.savePost(saved,'owner');
+  assert.equal(calls[0].method,'POST');assert.equal(calls[1].method,'PATCH');
+  for(const call of calls) {
+   assert.equal(call.body.visibility,serverValue);
+   assert.equal(call.body.memberIds.join(','),'companion-id');
+  }
+  assert.equal(saved.visibility,choice);
+ }
+});
+
+test('shared diary rejects every non-public visibility even if the server returns it', async () => {
+ for(const visibility of ['PRIVATE','FRIENDS','MEMBERS_ONLY']) {
+  const api=adapter(null,async(_url,options)=>{
+   assert.equal(options.credentials,'omit');assert.equal(options.headers,undefined);
+   return {ok:true,status:200,json:async()=>({data:{...row,visibility}})};
+  });
+  await assert.rejects(api.getSharedPost('42',new AbortController().signal),/공개되지/);
+ }
 });
