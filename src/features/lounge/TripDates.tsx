@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Text, TextInput } from 'react-native';
 import { Button, Page, S, C } from './ui';
+import { makeDay } from './draft';
 import type { Post } from './store';
 export function TripDates({
   draft,
@@ -30,15 +31,7 @@ export function TripDates({
       return;
     }
     const days = Array.from({ length: count }, (_, i) => ({
-      ...(draft.days[i] || {
-        title: '',
-        body: '',
-        photos: [],
-        bold: false,
-        color: false,
-        highlight: false,
-        size: 15,
-      }),
+      ...(draft.days[i] || makeDay()),
       date: new Date(Date.parse(start) + i * 86400000)
         .toISOString()
         .slice(0, 10),

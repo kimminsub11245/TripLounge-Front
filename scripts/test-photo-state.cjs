@@ -4,20 +4,62 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-function store() {
-  const module = { exports: {} };
-  const code = ts.transpileModule(fs.readFileSync('src/features/lounge/store.tsx', 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React },
+// Run the real reducers together, replacing only the app's external dependencies.
+function loadModule(name) {
+  const extension = name === './store' ? 'tsx' : 'ts';
+  const source = fs.readFileSync(`src/features/lounge/${name}.${extension}`, 'utf8');
+  const code = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 },
   }).outputText;
+  const module = { exports: {} };
   vm.runInNewContext(code, {
     module, exports: module.exports,
-    require: name => name === 'react' ? { createContext: () => ({}) } : {},
+    require(dependency) {
+      if (dependency === 'react') return { createContext: () => ({}) };
+      if (dependency === './draft' || dependency.endsWith('-reducer') || dependency === '../diary/diary-document') {
+        return loadModule(dependency);
+      }
+      return {};
+    },
   });
   return module.exports;
 }
 
+const { loungeReducer, initialState, makeDraft } = loadModule('./store');
+const { mockState } = loadModule('./mock-data');
+
+test('only test fixtures contain sample posts, friends, searches and notices', () => {
+  for (const key of ['posts', 'friends', 'received', 'recent', 'notices']) {
+    assert.equal(initialState[key].length, 0);
+    assert.ok(mockState[key].length > 0);
+  }
+});
+
+test('saving resets the draft, liking and restoring keep a single post', () => {
+  const post = mockState.posts[0];
+  const saved = loungeReducer(mockState, { type: 'saved', post });
+  assert.notEqual(saved.draft.draftKey, mockState.draft.draftKey);
+  const liked = loungeReducer(saved, { type: 'like', id: post.id });
+  const removed = loungeReducer(liked, { type: 'delete', id: post.id });
+  const restored = loungeReducer(removed, { type: 'restore' });
+  assert.equal(restored.posts.length, mockState.posts.length);
+  assert.equal(restored.posts[0].likes, post.likes + 1);
+});
+
+test('mate acceptance creates a notice that can be marked read', () => {
+  const send = { type: 'send', name: '메이트', code: 'ABC123' };
+  const pending = loungeReducer(initialState, send);
+  assert.equal(loungeReducer(pending, send), pending);
+  const accepted = loungeReducer(pending, {
+    type: 'request', code: send.code, direction: 'sent', status: 'accepted',
+  });
+  assert.equal(accepted.friends[0].name, send.name);
+  assert.equal(accepted.notices[0].read, false);
+  const read = loungeReducer(accepted, { type: 'read', id: accepted.notices[0].id });
+  assert.equal(read.notices[0].read, true);
+});
+
 test('manual photo location survives a delayed editor change and upload response', () => {
-  const { loungeReducer, initialState, makeDraft } = store();
   const draft = makeDraft();
   draft.days[0].photos = ['photo', 'other'];
   draft.days[0].photoDetails = {
@@ -41,7 +83,6 @@ test('manual photo location survives a delayed editor change and upload response
 });
 
 test('location removal clears coordinates and saving a removed photo does not restore it', () => {
-  const { loungeReducer, initialState, makeDraft } = store();
   const draft = makeDraft();
   draft.days[0].photos = ['photo'];
   draft.days[0].photoDetails = { photo: { place: '주소', time: '', latitude: 35, longitude: 128 } };
@@ -56,7 +97,6 @@ test('location removal clears coordinates and saving a removed photo does not re
 });
 
 test('deleted photos and details cannot return through a delayed editor snapshot', () => {
-  const { loungeReducer, initialState, makeDraft } = store();
   const draft = makeDraft();
   const blocks = [{ type: 'text', runs: [{ text: '본문' }] }, { type: 'photo', photo: 'photo' }];
   Object.assign(draft.days[0], { photos: ['photo'], blocks, photoDetails: { photo: { place: '이전 주소', time: '' } } });
@@ -70,7 +110,6 @@ test('deleted photos and details cannot return through a delayed editor snapshot
 });
 
 test('adding photos and delayed editor messages preserve a saved manual address', () => {
-  const { loungeReducer, initialState, makeDraft } = store();
   const draft = makeDraft();
   draft.days[0].photos = ['photo'];
   let state = { ...initialState, draft };
@@ -83,7 +122,6 @@ test('adding photos and delayed editor messages preserve a saved manual address'
 });
 
 test('a new draft rejects callbacks from the previous draft even for the same photo URI', () => {
-  const { loungeReducer, initialState, makeDraft } = store();
   const oldDraft = makeDraft(), draft = makeDraft();
   assert.notEqual(oldDraft.draftKey, draft.draftKey);
   draft.days[0].photos = ['same'];
@@ -96,7 +134,6 @@ test('a new draft rejects callbacks from the previous draft even for the same ph
 });
 
 test('keyboard deletion removes only photos already delivered to that editor', () => {
-  const { loungeReducer, initialState, makeDraft } = store();
   const draft = makeDraft();
   draft.days[0].photos = ['deleted-in-editor', 'new-not-yet-visible'];
   draft.days[0].photoDetails = { 'deleted-in-editor': { place: '주소', time: '' } };
