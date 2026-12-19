@@ -55,7 +55,6 @@ export async function readSelectedPhotoMetadata(
     return metadata;
   }
   try {
-    // Read the original MediaStore asset instead of the picker copy with GPS removed.
     const library = await import('expo-media-library/legacy');
     const id = asset.assetId?.match(/^\d+$/)?.[0] ||
       asset.assetId?.match(/^content:\/\/media\/[^/]+\/images\/media\/(\d+)$/)?.[1] ||

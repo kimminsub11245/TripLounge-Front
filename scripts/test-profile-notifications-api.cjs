@@ -20,6 +20,13 @@ function adapter(file, apiRequest, platform = 'web') {
     fetch,
     require(name) {
       if (name === 'react-native') return { Platform: { OS: platform } };
+      if (name === 'expo-file-system' && platform === 'web') {
+        return { File: class {
+          constructor() {
+            throw new Error('Web uploads must use the selected Blob');
+          }
+        } };
+      }
       if (name === '../auth/session') return { apiRequest };
       throw new Error(name);
     },
